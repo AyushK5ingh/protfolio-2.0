@@ -1,0 +1,627 @@
+/* =====================================================================
+   Effects engine. Runs on every page load (including client-side
+   navigations via Astro's ClientRouter) and cleans up before each swap.
+   Everything visual is skipped when the user prefers reduced motion;
+   functional pieces (theme, clock, copy, shortcuts, scrollspy) always run.
+   ===================================================================== */
+
+const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+const reduce = () => reduceMQ.matches;
+
+let ac: AbortController | null = null;
+let cleanups: Array<() => void> = [];
+const onCleanup = (fn: () => void) => cleanups.push(fn);
+
+const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) =>
+  root.querySelector<T>(sel as any) as T | null;
+const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) =>
+  Array.from(root.querySelectorAll<T>(sel as any)) as T[];
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+/* ---------------------------------------------------------------------
+   1. Theme toggle with a circular reveal (View Transitions API)
+   --------------------------------------------------------------------- */
+function setTheme(next: 'light' | 'dark') {
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem('theme', next);
+  } catch {}
+  $$('.theme-toggle').forEach((b) => b.setAttribute('aria-pressed', String(next === 'dark')));
+}
+
+function toggleTheme(origin?: { x: number; y: number }) {
+  const root = document.documentElement;
+  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
+  if (!doc.startViewTransition || reduce()) return setTheme(next);
+
+  const x = origin?.x ?? innerWidth - 40;
+  const y = origin?.y ?? 30;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  root.classList.add('theme-vt');
+  const t = doc.startViewTransition(() => setTheme(next));
+  t.ready.then(() => {
+    root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+      { duration: 650, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' },
+    );
+  });
+  t.finished.finally(() => root.classList.remove('theme-vt'));
+}
+
+function initTheme(signal: AbortSignal) {
+  const btn = $<HTMLButtonElement>('.theme-toggle');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'dark'));
+  btn.addEventListener(
+    'click',
+    (e) => {
+      const r = btn.getBoundingClientRect();
+      toggleTheme({ x: e.clientX || r.left + r.width / 2, y: e.clientY || r.top + r.height / 2 });
+    },
+    { signal },
+  );
+}
+
+/* ---------------------------------------------------------------------
+   2. Live Bengaluru clock with a blinking colon
+   --------------------------------------------------------------------- */
+let clockTimer: number | undefined;
+function initClock() {
+  const el = $<HTMLTimeElement>('#clock');
+  if (!el) return;
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit', hour12: false });
+  const tick = () => {
+    const [h, m] = fmt.format(new Date()).split(':');
+    el.innerHTML = `${h}<span class="colon">:</span>${m}`;
+  };
+  tick();
+  clearInterval(clockTimer);
+  clockTimer = window.setInterval(tick, 15_000);
+}
+
+/* ---------------------------------------------------------------------
+   3. Scroll progress bar + back-to-top ring + hero parallax
+   --------------------------------------------------------------------- */
+function initScroll(signal: AbortSignal) {
+  const bar = $('.progress span');
+  const top = $<HTMLButtonElement>('.to-top');
+  const ring = $<SVGCircleElement>('.to-top circle.fg');
+  const hero = $('.hero h1');
+  const heroIntro = $('.hero .intro');
+  const circumference = ring ? 2 * Math.PI * Number(ring.getAttribute('r')) : 0;
+  if (ring) ring.style.strokeDasharray = String(circumference);
+
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+    if (bar) bar.style.transform = `scaleX(${p})`;
+    if (ring) ring.style.strokeDashoffset = String(circumference * (1 - p));
+    if (top) top.classList.toggle('is-visible', scrollY > 700);
+    if (!reduce() && hero && scrollY < innerHeight * 1.2) {
+      hero.style.transform = `translate3d(0, ${scrollY * 0.18}px, 0)`;
+      hero.style.opacity = String(clamp(1 - scrollY / 900, 0.15, 1));
+      if (heroIntro) heroIntro.style.transform = `translate3d(0, ${scrollY * 0.06}px, 0)`;
+    }
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true, signal });
+  addEventListener('resize', update, { passive: true, signal });
+  update();
+
+  top?.addEventListener('click', () => scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' }), { signal });
+}
+
+/* ---------------------------------------------------------------------
+   4. Hero headline: split into words that rise in
+   --------------------------------------------------------------------- */
+function splitWords(el: HTMLElement) {
+  if (el.dataset.split) return;
+  el.dataset.split = 'words';
+  let i = 0;
+  const walk = (node: Node) => {
+    Array.from(node.childNodes).forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const frag = document.createDocumentFragment();
+        (child.textContent ?? '').split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) return frag.append(document.createTextNode(part));
+          const outer = document.createElement('span');
+          outer.className = 'w';
+          const inner = document.createElement('span');
+          inner.className = 'wi';
+          inner.style.setProperty('--i', String(i++));
+          inner.textContent = part;
+          outer.append(inner);
+          frag.append(outer);
+        });
+        child.replaceWith(frag);
+      } else if (child.nodeType === Node.ELEMENT_NODE && !(child as Element).matches('svg, .no-split')) {
+        walk(child);
+      }
+    });
+  };
+  walk(el);
+}
+
+function initHero() {
+  const h = $('.hero h1');
+  if (!h) return;
+  if (!reduce()) splitWords(h);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in')));
+}
+
+/* ---------------------------------------------------------------------
+   5. Scroll reveal (auto-tagged), section rules, stagger
+   --------------------------------------------------------------------- */
+const REVEAL_SELECTORS = [
+  '.section .title',
+  '.ledger .entry',
+  '.ledger .metrics > div',
+  '.ledger .points li',
+  '.featured .feat',
+  '.others tbody tr',
+  '.also',
+  '.lede',
+  '.prs li',
+  '.prs-foot',
+  '.about > *',
+  '.mail',
+  '#contact .row',
+  '#contact .note',
+  '.socials li',
+  '.cs-head > *',
+  '.meta > div',
+  '.figures > div',
+  '.cover',
+  '.prose > *',
+  '.flow li',
+  '.next',
+  '.page-head > *',
+  '.edu > *',
+  '.plain li',
+  '.tools > div',
+  '.resume',
+  '.ticker',
+  '.nf > *',
+];
+
+function initReveal() {
+  const els = $$(REVEAL_SELECTORS.join(','));
+  els.forEach((el) => {
+    if (el.hasAttribute('data-reveal')) return;
+    el.setAttribute('data-reveal', '');
+    // stagger among revealed siblings
+    const sibs = el.parentElement ? Array.from(el.parentElement.children).filter((c) => c.matches(REVEAL_SELECTORS.join(','))) : [];
+    const idx = Math.max(0, sibs.indexOf(el));
+    el.style.setProperty('--d', `${Math.min(idx, 10) * 70}ms`);
+  });
+
+  if (reduce()) {
+    els.forEach((el) => el.classList.add('is-in'));
+    $$('.section').forEach((s) => s.classList.add('is-in'));
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('is-in');
+        io.unobserve(e.target);
+      });
+    },
+    { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+  );
+  [...els, ...$$('.section')].forEach((el) => io.observe(el));
+  onCleanup(() => io.disconnect());
+}
+
+/* ---------------------------------------------------------------------
+   6. Text scramble on mono labels
+   --------------------------------------------------------------------- */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/_§<>';
+function scramble(el: HTMLElement, duration = 700) {
+  const final = el.dataset.text ?? el.textContent ?? '';
+  el.dataset.text = final;
+  const start = performance.now();
+  const frame = (now: number) => {
+    const t = clamp((now - start) / duration, 0, 1);
+    const reveal = Math.floor(t * final.length);
+    let out = '';
+    for (let i = 0; i < final.length; i++) {
+      const ch = final[i];
+      out += i < reveal || ch === ' ' ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+    }
+    el.textContent = out;
+    if (t < 1) requestAnimationFrame(frame);
+    else el.textContent = final;
+  };
+  requestAnimationFrame(frame);
+}
+
+function initScramble(signal: AbortSignal) {
+  const els = $$('[data-scramble]');
+  if (reduce() || !els.length) return;
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        scramble(e.target as HTMLElement);
+        io.unobserve(e.target);
+      });
+    },
+    { threshold: 0.6 },
+  );
+  els.forEach((el) => io.observe(el));
+  onCleanup(() => io.disconnect());
+  // re-scramble on hover, for fun
+  els.forEach((el) => el.closest('a, .label, p')?.addEventListener('mouseenter', () => scramble(el, 450), { signal }));
+}
+
+/* ---------------------------------------------------------------------
+   7. Count-up numbers
+   --------------------------------------------------------------------- */
+function initCountUp() {
+  const els = $$('[data-count]');
+  if (!els.length) return;
+  const parse = (s: string) => {
+    const m = s.match(/^([^\d]*)([\d,]*\.?\d+)(.*)$/);
+    if (!m) return null;
+    const [, pre, num, post] = m;
+    const decimals = num.includes('.') ? num.split('.')[1].length : 0;
+    return { pre, post, value: parseFloat(num.replace(/,/g, '')), decimals, comma: num.includes(',') };
+  };
+  const fmt = (v: number, p: NonNullable<ReturnType<typeof parse>>) => {
+    let s = v.toFixed(p.decimals);
+    if (p.comma) s = Number(s).toLocaleString('en-US', { minimumFractionDigits: p.decimals, maximumFractionDigits: p.decimals });
+    return p.pre + s + p.post;
+  };
+  if (reduce()) return;
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        const el = e.target as HTMLElement;
+        io.unobserve(el);
+        const final = el.dataset.final!;
+        const p = parse(final);
+        if (!p) return;
+        const start = performance.now();
+        const dur = 1500 + Math.random() * 400;
+        const step = (now: number) => {
+          const t = clamp((now - start) / dur, 0, 1);
+          el.textContent = fmt(p.value * easeOutExpo(t), p);
+          if (t < 1) requestAnimationFrame(step);
+          else el.textContent = final;
+        };
+        requestAnimationFrame(step);
+      });
+    },
+    { threshold: 0.5 },
+  );
+  els.forEach((el) => {
+    el.dataset.final = el.dataset.final ?? el.textContent?.trim() ?? '';
+    const p = parse(el.dataset.final);
+    if (p) el.textContent = fmt(0, p);
+    io.observe(el);
+  });
+  onCleanup(() => io.disconnect());
+}
+
+/* ---------------------------------------------------------------------
+   8. Floating screenshot preview that follows the cursor
+   --------------------------------------------------------------------- */
+function initHoverPreview(signal: AbortSignal) {
+  const box = $('.hover-preview');
+  const img = $<HTMLImageElement>('.hover-preview img');
+  const items = $$('[data-preview]');
+  if (!box || !img || !items.length || !finePointer.matches || reduce()) return;
+
+  let x = 0, y = 0, cx = 0, cy = 0, vx = 0, raf = 0, active = false;
+  const loop = () => {
+    const nx = lerp(cx, x, 0.14);
+    vx = nx - cx;
+    cx = nx;
+    cy = lerp(cy, y, 0.14);
+    box.style.transform = `translate3d(${cx}px, ${cy}px, 0) rotate(${clamp(vx * 0.6, -10, 10)}deg) scale(${active ? 1 : 0.6})`;
+    if (active || Math.abs(vx) > 0.1) raf = requestAnimationFrame(loop);
+  };
+  addEventListener('pointermove', (e) => { x = e.clientX + 24; y = e.clientY - 90; }, { passive: true, signal });
+
+  items.forEach((it) => {
+    it.addEventListener('pointerenter', (e) => {
+      img.src = it.dataset.preview!;
+      img.alt = '';
+      if (!active) { cx = x = e.clientX + 24; cy = y = e.clientY - 90; }
+      active = true;
+      box.classList.add('is-on');
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(loop);
+    }, { signal });
+    it.addEventListener('pointerleave', () => {
+      active = false;
+      box.classList.remove('is-on');
+    }, { signal });
+  });
+  onCleanup(() => cancelAnimationFrame(raf));
+}
+
+/* ---------------------------------------------------------------------
+   9. Magnetic buttons
+   --------------------------------------------------------------------- */
+function initMagnetic(signal: AbortSignal) {
+  if (!finePointer.matches || reduce()) return;
+  $$('[data-magnetic], .btn, .theme-toggle, .copy-btn, .to-top').forEach((el) => {
+    const strength = Number(el.dataset.magnetic || 0.35);
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      el.style.transform = `translate(${dx * strength}px, ${dy * strength}px)`;
+    }, { signal });
+    el.addEventListener('pointerleave', () => { el.style.transform = ''; }, { signal });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   10. Email: letter wave + copy button with tick
+   --------------------------------------------------------------------- */
+function initContact(signal: AbortSignal) {
+  const link = $<HTMLAnchorElement>('.mail a');
+  if (link && !link.dataset.split) {
+    link.dataset.split = 'chars';
+    const text = link.textContent ?? '';
+    link.setAttribute('aria-label', text);
+    link.innerHTML = '';
+    [...text].forEach((ch, i) => {
+      const s = document.createElement('span');
+      s.className = 'ch';
+      s.setAttribute('aria-hidden', 'true');
+      s.style.setProperty('--i', String(i));
+      s.textContent = ch;
+      link.append(s);
+    });
+  }
+
+  const btn = $<HTMLButtonElement>('.copy-btn');
+  const status = $('.copy-status');
+  btn?.addEventListener('click', () => copyEmail(btn, status), { signal });
+}
+
+async function copyEmail(btn = $<HTMLButtonElement>('.copy-btn'), status = $('.copy-status')) {
+  const email = btn?.dataset.copy ?? document.querySelector<HTMLElement>('[data-email]')?.dataset.email ?? '';
+  try {
+    await navigator.clipboard.writeText(email);
+    btn?.classList.add('is-done');
+    if (status) status.textContent = 'Copied to clipboard.';
+    toast('Email copied');
+  } catch {
+    if (status) status.textContent = 'Couldn’t copy. Select the address above.';
+  }
+  setTimeout(() => {
+    btn?.classList.remove('is-done');
+    if (status) status.textContent = '';
+  }, 2200);
+}
+
+/* ---------------------------------------------------------------------
+   11. Scrollspy nav with a sliding indicator
+   --------------------------------------------------------------------- */
+function initScrollspy(signal: AbortSignal) {
+  const nav = $('.site-header nav ul');
+  const ind = $('.nav-indicator');
+  if (!nav || !ind) return;
+  const links = $$<HTMLAnchorElement>('a', nav);
+  const move = (a: HTMLAnchorElement | null) => {
+    if (!a) { ind.style.opacity = '0'; return; }
+    const r = a.getBoundingClientRect();
+    const nr = nav.getBoundingClientRect();
+    ind.style.opacity = '1';
+    ind.style.width = `${r.width}px`;
+    ind.style.transform = `translateX(${r.left - nr.left}px)`;
+  };
+  const current = () => links.find((l) => l.classList.contains('is-active') || l.getAttribute('aria-current') === 'page') ?? null;
+
+  if (location.pathname === '/') {
+    const ids = links.map((l) => l.hash.slice(1)).filter(Boolean);
+    const sections = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          links.forEach((l) => l.classList.toggle('is-active', l.hash === `#${e.target.id}`));
+          move(current());
+        });
+      },
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    sections.forEach((s) => io.observe(s));
+    onCleanup(() => io.disconnect());
+  }
+  links.forEach((l) => {
+    l.addEventListener('mouseenter', () => move(l), { signal });
+    l.addEventListener('mouseleave', () => move(current()), { signal });
+  });
+  addEventListener('resize', () => move(current()), { signal, passive: true });
+  move(current());
+}
+
+/* ---------------------------------------------------------------------
+   12. Stack cross-highlight: hover a tech, see it everywhere
+   --------------------------------------------------------------------- */
+function initStackLinks(signal: AbortSignal) {
+  const items = $$('.stack li');
+  if (!items.length) return;
+  const norm = (s: string) => s.toLowerCase().replace(/\s+v?\d[\d.]*$/, '').trim();
+  items.forEach((li) => (li.dataset.tech = norm(li.textContent ?? '')));
+  items.forEach((li) => {
+    li.addEventListener('mouseenter', () => {
+      const t = li.dataset.tech;
+      document.body.classList.add('tech-focus');
+      items.forEach((o) => o.classList.toggle('is-match', o.dataset.tech === t));
+    }, { signal });
+    li.addEventListener('mouseleave', () => {
+      document.body.classList.remove('tech-focus');
+      items.forEach((o) => o.classList.remove('is-match'));
+    }, { signal });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   13. 3D tilt on case study covers + spotlight on metric cells
+   --------------------------------------------------------------------- */
+function initTilt(signal: AbortSignal) {
+  if (!finePointer.matches || reduce()) return;
+  $$('.cover').forEach((el) => {
+    const img = $('img', el);
+    if (!img) return;
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      img.style.transform = `perspective(1400px) rotateY(${px * 6}deg) rotateX(${-py * 6}deg) scale(1.01)`;
+      el.style.setProperty('--gx', `${(px + 0.5) * 100}%`);
+      el.style.setProperty('--gy', `${(py + 0.5) * 100}%`);
+    }, { signal });
+    el.addEventListener('pointerleave', () => { img.style.transform = ''; }, { signal });
+  });
+
+  $$('.metrics > div, .figures > div, .socials li, .feat').forEach((el) => {
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      el.style.setProperty('--my', `${e.clientY - r.top}px`);
+    }, { signal });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   14. Ticker that speeds up with scroll velocity
+   --------------------------------------------------------------------- */
+function initTicker(signal: AbortSignal) {
+  const track = $('.ticker-track');
+  if (!track || reduce()) return;
+  let last = scrollY, boost = 0, raf = 0;
+  const anims = () => track.getAnimations();
+  const loop = () => {
+    boost = lerp(boost, 0, 0.06);
+    anims().forEach((a) => (a.playbackRate = 1 + boost));
+    if (Math.abs(boost) > 0.01) raf = requestAnimationFrame(loop);
+    else anims().forEach((a) => (a.playbackRate = 1));
+  };
+  addEventListener('scroll', () => {
+    const v = scrollY - last;
+    last = scrollY;
+    boost = clamp(boost + v * 0.04, -4, 6);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  }, { passive: true, signal });
+  onCleanup(() => cancelAnimationFrame(raf));
+}
+
+/* ---------------------------------------------------------------------
+   15. Keyboard shortcuts + help dialog + toast
+   --------------------------------------------------------------------- */
+function toast(msg: string) {
+  const el = $('.toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('is-on');
+  clearTimeout((el as any)._t);
+  (el as any)._t = setTimeout(() => el.classList.remove('is-on'), 1800);
+}
+
+function sectionTargets() {
+  return $$('main section[id], main .section, main article').filter((s) => s.offsetParent !== null);
+}
+
+function initShortcuts(signal: AbortSignal) {
+  const dlg = $<HTMLDialogElement>('#shortcuts');
+  $$('[data-open-shortcuts]').forEach((b) => b.addEventListener('click', () => dlg?.showModal(), { signal }));
+  dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }, { signal });
+
+  let gPressed = 0;
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
+    const k = e.key;
+
+    if (k === '?') { e.preventDefault(); dlg?.open ? dlg.close() : dlg?.showModal(); return; }
+    if (dlg?.open) return;
+
+    if (k === 't') { toggleTheme(); toast(`Theme: ${document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'}`); }
+    else if (k === 'e') copyEmail();
+    else if (k === 'j' || k === 'k') {
+      const secs = sectionTargets();
+      const y = scrollY + 90;
+      const target = k === 'j'
+        ? secs.find((s) => s.getBoundingClientRect().top + scrollY > y + 5)
+        : [...secs].reverse().find((s) => s.getBoundingClientRect().top + scrollY < y - 5);
+      if (target) scrollTo({ top: target.getBoundingClientRect().top + scrollY - 70, behavior: reduce() ? 'auto' : 'smooth' });
+      else if (k === 'k') scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' });
+    } else if (k === 'g') {
+      gPressed = Date.now();
+    } else if (gPressed && Date.now() - gPressed < 800) {
+      const routes: Record<string, string> = { h: '/', a: '/about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#contact' };
+      gPressed = 0;
+      if (routes[k]) location.href = routes[k];
+    }
+  }, { signal });
+}
+
+/* ---------------------------------------------------------------------
+   16. Console note for the curious
+   --------------------------------------------------------------------- */
+let greeted = false;
+function greet() {
+  if (greeted) return;
+  greeted = true;
+  console.log(
+    '%cHi, you opened the console.%c\nThis site is Astro + hand-written CSS. Press ? on the page for keyboard shortcuts.\nSource notes in PLAN.md. Say hello: ayushks1602@gmail.com',
+    'font: 600 14px Georgia, serif; color: #b5390b',
+    'font: 12px ui-monospace, monospace',
+  );
+}
+
+/* ---------------------------------------------------------------------
+   Lifecycle
+   --------------------------------------------------------------------- */
+function init() {
+  ac?.abort();
+  cleanups.forEach((fn) => fn());
+  cleanups = [];
+  ac = new AbortController();
+  const { signal } = ac;
+
+  initTheme(signal);
+  initClock();
+  initHero();
+  initReveal();
+  initScramble(signal);
+  initCountUp();
+  initScroll(signal);
+  initHoverPreview(signal);
+  initMagnetic(signal);
+  initContact(signal);
+  initScrollspy(signal);
+  initStackLinks(signal);
+  initTilt(signal);
+  initTicker(signal);
+  initShortcuts(signal);
+  greet();
+}
+
+document.addEventListener('astro:page-load', init);
+document.addEventListener('astro:before-swap', () => {
+  ac?.abort();
+  cleanups.forEach((fn) => fn());
+  cleanups = [];
+});

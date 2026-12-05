@@ -1,20 +1,37 @@
 ---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import type { Project } from '../data/site';
 interface Props {
   featured: Project[];
   others: Project[];
 }
 const { featured, others } = Astro.props;
+
+// Screenshot previews shown next to the cursor on hover (desktop only).
+const files = import.meta.glob<{ default: ImageMetadata }>('../assets/work/*.png', { eager: true });
+const previews: Record<string, string> = {};
+for (const [path, mod] of Object.entries(files)) {
+  const img = await getImage({ src: mod.default, width: 720, format: 'webp' });
+  previews[path.split('/').pop()!] = img.src;
+}
+const pv = (p: Project) => (p.preview ? previews[p.preview] : undefined);
 ---
 
 <ol role="list" class="featured">
   {
     featured.map((p, i) => (
-      <li class="feat">
+      <li class="feat" data-preview={pv(p)}>
         <span class="idx mono">{String(i + 1).padStart(2, '0')}</span>
         <div class="feat-main">
           <h3>
-            {p.slug ? <a href={`/work/${p.slug}`}>{p.name}</a> : p.name}
+            {p.slug ? (
+              <a href={`/work/${p.slug}`} transition:name={`work-${p.slug}`}>
+                {p.name}
+              </a>
+            ) : (
+              p.name
+            )}
           </h3>
           <p class="line">{p.line}</p>
           <ul role="list" class="stack">
@@ -57,7 +74,7 @@ const { featured, others } = Astro.props;
   <tbody>
     {
       others.map((p) => (
-        <tr>
+        <tr data-preview={pv(p)}>
           <td class="mono muted year">{p.year}</td>
           <td>
             <span class="o-name">{p.name}</span>

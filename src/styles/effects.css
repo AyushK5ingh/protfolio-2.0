@@ -1,0 +1,680 @@
+/* =====================================================================
+   Motion layer. Hidden "before" states only apply under html.fx, which
+   the head script sets when JS runs AND reduced motion is not requested.
+   ===================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---------- Scroll reveal ---------- */
+.fx [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  filter: blur(4px);
+  transition:
+    opacity 0.9s var(--ease-out) var(--d, 0ms),
+    transform 0.9s var(--ease-out) var(--d, 0ms),
+    filter 0.9s var(--ease-out) var(--d, 0ms);
+}
+.fx [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+/* variants */
+.fx .others tbody tr[data-reveal],
+.fx .prs li[data-reveal],
+.fx .tools > div[data-reveal],
+.fx .plain li[data-reveal] {
+  transform: translate3d(-24px, 0, 0);
+}
+/* Clip the image, not the observed figure: a fully clipped target never intersects. */
+.fx .cover[data-reveal] {
+  transform: none;
+  filter: none;
+  opacity: 1;
+}
+.fx .cover[data-reveal] img {
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 1.3s var(--ease-io) 0.15s,
+    transform 0.6s var(--ease-out);
+}
+.fx .cover[data-reveal].is-in img {
+  clip-path: inset(0 0 0 0);
+}
+.fx .metrics > div[data-reveal] {
+  transform: translate3d(0, 16px, 0) scale(0.96);
+}
+
+/* ---------- Section rules draw in from the left ---------- */
+.section .margin,
+.section .body {
+  position: relative;
+}
+.fx .section .margin,
+.fx .section .body {
+  border-top-color: transparent !important;
+}
+.fx .section .margin::before,
+.fx .section .body::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule-strong);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.4s var(--ease-io);
+}
+.fx .section .body::before {
+  transition-delay: 0.18s;
+}
+.fx .section.is-in .margin::before,
+.fx .section.is-in .body::before {
+  transform: scaleX(1);
+}
+@media (max-width: 760px) {
+  .fx .section .body::before {
+    display: none;
+  }
+}
+
+/* ---------- Hero ---------- */
+.hero h1,
+.hero .intro {
+  will-change: transform;
+}
+.hero h1 .w {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.hero h1 .wi {
+  display: inline-block;
+}
+.fx .hero h1 .wi {
+  transform: translate3d(0, 105%, 0) rotate(4deg);
+  transition: transform 1.1s var(--ease-out);
+  transition-delay: calc(var(--i) * 55ms + 120ms);
+}
+.fx .hero.is-in h1 .wi {
+  transform: none;
+}
+.fx .hero .hero-meta,
+.fx .hero .intro,
+.fx .hero .now {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition:
+    opacity 1s var(--ease-out),
+    transform 1s var(--ease-out);
+}
+.fx .hero .intro { transition-delay: 0.75s; }
+.fx .hero .now { transition-delay: 0.95s; }
+.fx .hero.is-in .hero-meta,
+.fx .hero.is-in .intro,
+.fx .hero.is-in .now {
+  opacity: 1;
+  transform: none;
+}
+
+/* Hand-drawn underline under "keep it working." */
+.scribble {
+  position: relative;
+  display: inline-block;
+}
+.scribble svg {
+  position: absolute;
+  left: -2%;
+  bottom: -0.12em;
+  width: 104%;
+  height: 0.32em;
+  overflow: visible;
+  pointer-events: none;
+}
+.scribble path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 620;
+  stroke-dashoffset: 0;
+}
+.fx .scribble path {
+  stroke-dashoffset: 620;
+  transition: stroke-dashoffset 1.4s var(--ease-io) 1.35s;
+}
+.fx .hero.is-in .scribble path {
+  stroke-dashoffset: 0;
+}
+
+/* ---------- Ticker ---------- */
+.ticker {
+  margin-top: clamp(3rem, 7vw, 5rem);
+  border-block: 1px solid var(--rule-strong);
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.ticker-track {
+  display: inline-flex;
+  animation: ticker 48s linear infinite;
+}
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+.ticker ul {
+  display: inline-flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ticker li {
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.95rem 0;
+  display: inline-flex;
+  align-items: center;
+}
+.ticker li strong {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  margin-right: 0.55em;
+  color: var(--ink);
+}
+.ticker li::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--accent);
+  margin-inline: 2.2rem;
+  transform: rotate(45deg);
+}
+@keyframes ticker {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ---------- Scroll progress (in header) ---------- */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* ---------- Nav indicator ---------- */
+.site-header nav ul {
+  position: relative;
+}
+.nav-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  height: 1px;
+  width: 0;
+  background: var(--accent);
+  opacity: 0;
+  transition:
+    transform 0.45s var(--ease-out),
+    width 0.45s var(--ease-out),
+    opacity 0.3s;
+  pointer-events: none;
+}
+.site-header nav a.is-active {
+  color: var(--ink);
+}
+
+/* ---------- Clock colon ---------- */
+.clock .colon {
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Floating hover preview ---------- */
+.hover-preview {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 340px;
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 0 50%;
+  transition: opacity 0.25s var(--ease-out);
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-2);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+.hover-preview.is-on {
+  opacity: 1;
+}
+.hover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* ---------- Project rows ---------- */
+.feat {
+  position: relative;
+  isolation: isolate;
+}
+.feat::before {
+  content: '';
+  position: absolute;
+  inset: 0 -1rem;
+  z-index: -1;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--paper-2), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.feat:hover::before {
+  opacity: 1;
+}
+.feat .idx {
+  transition: transform 0.4s var(--ease-out), color 0.2s;
+}
+.feat:hover .idx {
+  transform: translateX(6px);
+}
+.feat h3 a {
+  background: linear-gradient(var(--accent), var(--accent)) 0 92% / 0 2px no-repeat;
+  transition: background-size 0.5s var(--ease-out), font-style 0s;
+}
+.feat:hover h3 a {
+  background-size: 100% 2px;
+}
+.others tbody tr {
+  transition: background-color 0.25s;
+}
+.others tbody tr:hover {
+  background: var(--paper-2);
+}
+.others .o-name {
+  display: inline-block;
+  transition: transform 0.35s var(--ease-out);
+}
+.others tbody tr:hover .o-name {
+  transform: translateX(8px);
+}
+
+/* ---------- PR rows ---------- */
+.prs a {
+  position: relative;
+}
+.prs a::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 1px;
+  width: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out);
+}
+.prs a:hover::before {
+  transform: scaleX(1);
+}
+.prs .pr-title {
+  transition: transform 0.35s var(--ease-out), color 0.15s;
+}
+.prs a:hover .pr-title {
+  transform: translateX(6px);
+}
+
+/* ---------- Spotlight on metric cells ---------- */
+.metrics > div,
+.figures > div,
+.socials li {
+  position: relative;
+  isolation: isolate;
+}
+.metrics > div::after,
+.figures > div::after,
+.socials li::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), var(--paper-2), transparent 75%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.metrics > div:hover::after,
+.figures > div:hover::after,
+.socials li:hover::after {
+  opacity: 1;
+}
+.metrics dd {
+  transition: transform 0.4s var(--ease-out), color 0.2s;
+}
+.metrics > div:hover dd {
+  transform: translateY(-3px);
+  color: var(--accent);
+}
+
+/* ---------- Stack cross-highlight ---------- */
+.stack li {
+  transition: color 0.2s, opacity 0.2s;
+  cursor: default;
+}
+.tech-focus .stack li:not(.is-match) {
+  opacity: 0.45;
+}
+.stack li.is-match {
+  color: var(--accent);
+  opacity: 1;
+}
+
+/* ---------- Email letter wave ---------- */
+.mail a .ch {
+  display: inline-block;
+  white-space: pre;
+  transition: transform 0.5s var(--ease-out), color 0.3s;
+  transition-delay: calc(var(--i) * 14ms);
+}
+.mail a:hover .ch {
+  transform: translateY(-0.12em);
+  color: var(--accent);
+}
+
+/* ---------- Copy button tick ---------- */
+.copy-btn {
+  position: relative;
+  transition: transform 0.25s var(--ease-out), border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+.copy-btn.is-done {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.copy-btn.is-done::before {
+  content: '✓ ';
+}
+
+/* ---------- Magnetic transition ---------- */
+.btn,
+.theme-toggle,
+.copy-btn,
+.to-top,
+[data-magnetic] {
+  transition: transform 0.35s var(--ease-out), background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+/* ---------- Cover tilt ---------- */
+.cover {
+  position: relative;
+}
+.cover img {
+  transition: transform 0.6s var(--ease-out);
+  transform-origin: center;
+  will-change: transform;
+}
+
+/* ---------- Flow steps: vertical progress line ---------- */
+.flow {
+  position: relative;
+}
+.fx .flow li::before {
+  transition: color 0.4s;
+}
+.flow li:hover::before {
+  color: var(--ink);
+}
+
+/* ---------- Back to top ---------- */
+.to-top {
+  position: fixed;
+  right: clamp(1rem, 3vw, 2rem);
+  bottom: clamp(1rem, 3vw, 2rem);
+  z-index: 20;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 12px;
+  transition:
+    opacity 0.3s,
+    translate 0.4s var(--ease-out),
+    transform 0.35s var(--ease-out);
+  box-shadow: 0 6px 24px -10px rgb(0 0 0 / 0.35);
+}
+.to-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  translate: 0 0;
+}
+.to-top svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.to-top circle {
+  fill: none;
+  stroke-width: 1.5;
+}
+.to-top circle.bg {
+  stroke: var(--rule);
+}
+.to-top circle.fg {
+  stroke: var(--accent);
+}
+.to-top span {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 60;
+  translate: -50% 20px;
+  opacity: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  padding: 0.6rem 1rem;
+  border-radius: 2px;
+  pointer-events: none;
+  transition:
+    opacity 0.25s,
+    translate 0.4s var(--ease-out);
+}
+.toast.is-on {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* ---------- Shortcuts dialog ---------- */
+#shortcuts {
+  margin: auto;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 1.75rem 2rem 2rem;
+  width: min(30rem, calc(100vw - 2rem));
+  border-radius: 2px;
+}
+#shortcuts::backdrop {
+  background: rgb(10 10 8 / 0.45);
+  backdrop-filter: blur(2px);
+}
+#shortcuts[open] {
+  animation: pop 0.35s var(--ease-out);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+#shortcuts h2 {
+  font-size: var(--step-2);
+  margin-bottom: 1.25rem;
+}
+#shortcuts dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem 1.25rem;
+  align-items: baseline;
+}
+#shortcuts dd {
+  font-size: 1rem;
+}
+kbd {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0.1rem 0.4rem;
+  background: var(--paper-2);
+}
+#shortcuts .close {
+  margin-top: 1.5rem;
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  background: none;
+  border: 1px solid var(--rule);
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+.kbd-hint {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font-family: var(--mono);
+  font-size: inherit;
+}
+.kbd-hint:hover {
+  color: var(--accent);
+}
+@media (hover: none) {
+  .kbd-hint {
+    display: none;
+  }
+}
+
+/* ---------- Theme switch: circular reveal ---------- */
+.theme-vt::view-transition-old(root),
+.theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-vt::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* ---------- Page transitions (ClientRouter) ---------- */
+::view-transition-old(root) {
+  animation: 0.35s var(--ease-io) both page-out;
+}
+::view-transition-new(root) {
+  animation: 0.5s var(--ease-out) both page-in;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+::view-transition-group(*) {
+  animation-duration: 0.6s;
+  animation-timing-function: var(--ease-out);
+}
+
+/* ---------- Animated underline for nav ---------- */
+.site-header nav a {
+  transition: color 0.2s;
+}
+
+/* ---------- Selection pulse on headings ---------- */
+.section .title {
+  transition: letter-spacing 0.6s var(--ease-out);
+}
+
+@media print {
+  .fx [data-reveal],
+  .fx .hero h1 .wi,
+  .fx .hero .intro,
+  .fx .hero .now,
+  .fx .hero .hero-meta {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .fx .cover img {
+    clip-path: none !important;
+  }
+  .hover-preview,
+  .to-top,
+  .toast,
+  .ticker,
+  .progress {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+  .clock .colon {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+}

@@ -12,7 +12,7 @@ const { id, num, label, title } = Astro.props;
 <section id={id} class="section" aria-labelledby={`${id}-h`}>
   <div class="wrap grid">
     <div class="margin">
-      <p class="label"><span class="num">§{num}</span> {label}</p>
+      <p class="label"><span class="num">§{num}</span> <span data-scramble>{label}</span></p>
     </div>
     <div class="body">
       {title ? <h2 id={`${id}-h`} class="title">{title}</h2> : <h2 id={`${id}-h`} class="visually-hidden">{label}</h2>}

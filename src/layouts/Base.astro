@@ -4,6 +4,8 @@ import '@fontsource-variable/newsreader/opsz-italic.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import '../styles/global.css';
+import '../styles/effects.css';
+import { ClientRouter } from 'astro:transitions';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { profile, experience } from '../data/site';
@@ -54,14 +56,25 @@ const jsonLd = {
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 
-    <!-- Theme: runs before paint to avoid a flash. -->
+    <ClientRouter />
+
+    <!-- Theme + motion flag: runs before paint (and after every client-side swap). -->
     <script is:inline>
       (() => {
-        try {
-          const saved = localStorage.getItem('theme');
-          const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        } catch (_) {}
+        const apply = (doc) => {
+          let dark = false;
+          try {
+            const saved = localStorage.getItem('theme');
+            dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          } catch (_) {}
+          doc.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('fx');
+        };
+        apply(document);
+        if (!window.__themeHooked) {
+          window.__themeHooked = true;
+          document.addEventListener('astro:before-swap', (e) => apply(e.newDocument));
+        }
       })();
     </script>
   </head>
@@ -72,5 +85,34 @@ const jsonLd = {
       <slot />
     </main>
     <Footer />
+
+    <div class="hover-preview" aria-hidden="true"><img alt="" decoding="async" /></div>
+    <button class="to-top" type="button" aria-label="Back to top">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="bg" cx="24" cy="24" r="22.5"></circle>
+        <circle class="fg" cx="24" cy="24" r="22.5"></circle>
+      </svg>
+      <span aria-hidden="true">↑</span>
+    </button>
+    <div class="toast" role="status" aria-live="polite"></div>
+
+    <dialog id="shortcuts" aria-labelledby="shortcuts-h">
+      <p class="label">Keyboard</p>
+      <h2 id="shortcuts-h">Shortcuts</h2>
+      <dl>
+        <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next / previous section</dd>
+        <dt><kbd>t</kbd></dt><dd>Toggle light / dark</dd>
+        <dt><kbd>e</kbd></dt><dd>Copy my email</dd>
+        <dt><kbd>g</kbd> <kbd>h</kbd></dt><dd>Go home</dd>
+        <dt><kbd>g</kbd> <kbd>a</kbd></dt><dd>Go to About</dd>
+        <dt><kbd>g</kbd> <kbd>w</kbd> / <kbd>p</kbd> / <kbd>o</kbd> / <kbd>c</kbd></dt><dd>Work, Projects, Open source, Contact</dd>
+        <dt><kbd>?</kbd></dt><dd>Show this panel</dd>
+      </dl>
+      <form method="dialog"><button class="close">Close <kbd>Esc</kbd></button></form>
+    </dialog>
+
+    <script>
+      import '../scripts/effects.ts';
+    </script>
   </body>
 </html>

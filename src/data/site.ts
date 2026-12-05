@@ -21,6 +21,18 @@ export const profile = {
   ],
 };
 
+// Running strip under the hero. Every figure comes from the resume or GitHub.
+export const ticker: { value: string; label: string }[] = [
+  { value: '2,150+', label: 'nightly tests tracked' },
+  { value: '190+', label: 'Playwright tests written' },
+  { value: '60', label: 'flaky CI tests stabilized' },
+  { value: '10', label: 'open-source PRs merged' },
+  { value: '93.8%', label: 'F1 on unlabeled data' },
+  { value: '344k+', label: 'records checked' },
+  { value: '300+', label: 'DSA problems in C++' },
+  { value: 'GSoC', label: 'pre-selected' },
+];
+
 export const now = {
   updated: 'Dec 2026',
   items: [
@@ -93,6 +105,7 @@ export const experience: Role[] = [
 
 export type Project = {
   slug?: string; // has a case study when set
+  preview?: string; // file in src/assets/work, shown on hover
   name: string;
   year: string;
   line: string;
@@ -104,6 +117,7 @@ export type Project = {
 export const featured: Project[] = [
   {
     slug: 'vero',
+    preview: 'vero.png',
     name: 'Vero',
     year: '2026',
     line: 'Describe an app in chat, watch it get built and run in a sandbox.',
@@ -113,6 +127,7 @@ export const featured: Project[] = [
   },
   {
     slug: 'echowealth',
+    preview: 'echowealth.png',
     name: 'EchoWealth',
     year: '2025',
     line: 'Personal finance API with a chatbot that actually knows your numbers.',
@@ -147,6 +162,7 @@ export const otherProjects: Project[] = [
   },
   {
     name: 'Synthex',
+    preview: 'synthex.png',
     year: '2026',
     line: 'Browser code editor: 10+ languages, snippets, code execution with run logs, collaboration.',
     stack: ['TypeScript', 'Turborepo', 'Tailwind'],
@@ -155,6 +171,7 @@ export const otherProjects: Project[] = [
   },
   {
     name: 'WatchTheDrop',
+    preview: 'watchthedrop.png',
     year: '2026',
     line: 'Amazon price tracker that records price history and flags drops.',
     stack: ['Next.js', 'MongoDB', 'Cheerio'],

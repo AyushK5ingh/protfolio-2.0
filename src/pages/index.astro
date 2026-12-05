@@ -4,7 +4,7 @@ import Section from '../components/Section.astro';
 import Ledger from '../components/Ledger.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 import Contact from '../components/Contact.astro';
-import { profile, now, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
+import { profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
 const orgs = [...new Set(pullRequests.map((p) => p.repo))];
@@ -17,15 +17,20 @@ const fmtDate = (d: string) =>
   <section class="hero" aria-labelledby="hero-h">
     <div class="wrap hero-grid">
       <p class="label hero-meta">
-        <span>{profile.role}</span>
+        <span data-scramble>{profile.role}</span>
         <span aria-hidden="true">·</span>
-        <span>{profile.location}</span>
+        <span data-scramble>{profile.location}</span>
         <span aria-hidden="true">·</span>
-        <span>Currently at GoComet</span>
+        <span data-scramble>Currently at GoComet</span>
       </p>
 
       <h1 id="hero-h">
-        I build product software, and the tests and tooling that <em>keep it working.</em>
+        I build product software, and the tests and tooling that{' '}
+        <em class="scribble"
+          >keep it working.<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"
+            ><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 11"></path></svg
+          ></em
+        >
       </h1>
 
       <div class="intro">
@@ -38,7 +43,7 @@ const fmtDate = (d: string) =>
           I mostly write TypeScript and Go. I like problems where the answer has to be <em>right</em>, not just plausible.
         </p>
         <div class="cta">
-          <a class="btn" href={`mailto:${profile.email}`}>Email me</a>
+          <a class="btn" href={`mailto:${profile.email}`} data-magnetic="0.3">Email me</a>
           <a class="arrow" data-ext href={profile.resume} target="_blank" rel="noopener">Résumé</a>
           <a class="arrow" data-ext href={profile.socials[0].href} target="_blank" rel="noopener">GitHub</a>
           <a class="arrow" data-ext href={profile.socials[1].href} target="_blank" rel="noopener">LinkedIn</a>
@@ -46,11 +51,28 @@ const fmtDate = (d: string) =>
       </div>
 
       <aside class="now" aria-labelledby="now-h">
-        <h2 id="now-h" class="label">Now <span class="muted">· {now.updated}</span></h2>
+        <h2 id="now-h" class="label"><span data-scramble>Now</span> <span class="muted">· {now.updated}</span></h2>
         <ul role="list">
           {now.items.map((i) => <li>{i}</li>)}
         </ul>
       </aside>
+    </div>
+
+    <div class="ticker" aria-label="Highlights">
+      <div class="ticker-track">
+        {
+          [0, 1].map((copy) => (
+            <ul role="list" aria-hidden={copy === 1 ? 'true' : undefined}>
+              {ticker.map((t) => (
+                <li>
+                  <strong>{t.value}</strong>
+                  {t.label}
+                </li>
+              ))}
+            </ul>
+          ))
+        }
+      </div>
     </div>
   </section>
 

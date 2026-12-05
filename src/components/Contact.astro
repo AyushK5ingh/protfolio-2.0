@@ -4,12 +4,13 @@ import { profile } from '../data/site';
 ---
 
 <Section id="contact" num="05" label="Contact">
-  <p class="label">The fastest way to reach me</p>
+  <p class="label"><span data-scramble>The fastest way to reach me</span></p>
   <p class="mail">
     <a href={`mailto:${profile.email}`}>{profile.email}</a>
   </p>
   <div class="row">
     <button class="copy-btn mono" type="button" data-copy={profile.email}>Copy address</button>
+    <span class="mono muted kbd-hint-inline">or press <kbd>e</kbd></span>
     <span class="copy-status mono muted" role="status" aria-live="polite"></span>
   </div>
   <p class="note">
@@ -28,20 +29,6 @@ import { profile } from '../data/site';
     }
   </ul>
 </Section>
-
-<script>
-  const btn = document.querySelector<HTMLButtonElement>('.copy-btn');
-  const status = document.querySelector<HTMLElement>('.copy-status');
-  btn?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(btn.dataset.copy ?? '');
-      if (status) status.textContent = 'Copied.';
-    } catch {
-      if (status) status.textContent = 'Couldn’t copy. Select the address above.';
-    }
-    setTimeout(() => status && (status.textContent = ''), 2500);
-  });
-</script>
 
 <style>
   .mail {
@@ -72,6 +59,14 @@ import { profile } from '../data/site';
   }
   .copy-btn:hover {
     border-color: var(--ink);
+  }
+  .kbd-hint-inline {
+    font-size: var(--step--1);
+  }
+  @media (hover: none) {
+    .kbd-hint-inline {
+      display: none;
+    }
   }
   .copy-status {
     font-size: var(--step--1);
