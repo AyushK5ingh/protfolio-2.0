@@ -11,7 +11,6 @@ links:
   - { label: Source, href: 'https://github.com/AyushK5ingh/vero' }
 ---
 
-<!-- TODO(Ayush): add a screenshot or short screen recording of a generation run. -->
 
 ## The problem
 

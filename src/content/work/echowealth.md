@@ -15,7 +15,6 @@ links:
   - { label: Source, href: 'https://github.com/AyushK5ingh/EchoWealth' }
 ---
 
-<!-- TODO(Ayush): add an architecture sketch or a screenshot of the chat answering a real question. -->
 
 ## The problem
 

@@ -195,14 +195,14 @@ export const pullRequests: PR[] = [
     repo: 'Meshery',
     number: 17404,
     title: '[Docs] Added missing image in the docs',
-    date: '',
+    date: '2026-02-11',
     href: 'https://github.com/meshery/meshery/pull/17404',
   },
   {
     repo: 'Layer5',
     number: 7552,
     title: '[News] Meshery v1.0 launches at KubeCon EU',
-    date: '',
+    date: '2026-03-25',
     href: 'https://github.com/layer5io/layer5/pull/7552',
   },
 ];

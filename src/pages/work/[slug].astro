@@ -63,8 +63,8 @@ const d = entry.data;
         <dl class="figures">
           {d.metrics.map((m) => (
             <div>
-              <dd>{m.value}</dd>
               <dt class="label">{m.label}</dt>
+              <dd>{m.value}</dd>
             </div>
           ))}
         </dl>
@@ -146,7 +146,8 @@ const d = entry.data;
   }
   .figures > div {
     display: flex;
-    flex-direction: column;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
     gap: 0.4rem;
   }
   .figures dd {

@@ -13,7 +13,6 @@ metrics:
   - { value: '0.50%', label: 'column-type misclassification' }
 ---
 
-<!-- Internal work: described at the level of the public resume only. No company data or screenshots. -->
 
 ## The problem
 
@@ -32,7 +31,7 @@ Some errors are easy to describe ("a date column can't contain *banana*"), other
 
 ## Measuring it honestly
 
-“It flags things” isn't a result. I evaluated it with a confusion matrix, precision, recall and F1, on three separate datasets:
+“It flags things” isn't a result. I evaluated it with a confusion matrix, precision, recall and F1, across three separate datasets (training, test and unseen):
 
 - **Training set:** 99.5%
 - **Unseen dataset:** 99.3%, close to training, which suggests it generalizes rather than memorizes
