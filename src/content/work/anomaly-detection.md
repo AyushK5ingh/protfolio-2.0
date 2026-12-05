@@ -5,7 +5,7 @@ summary: A hybrid rule-based and Isolation Forest system that flags erroneous ce
 year: '2025'
 role: 'Full Stack ML Intern, Data Quality & Governance'
 order: 3
-stack: [Python, pandas, NumPy, scikit-learn, openpyxl, SQL]
+stack: [Python, pandas, NumPy, scikit-learn, openpyxl, SQL, React]
 metrics:
   - { value: '93.8%', label: 'F1 score' }
   - { value: '99.6%', label: 'recall' }
@@ -33,12 +33,12 @@ Some errors are easy to describe ("a date column can't contain *banana*"), other
 
 “It flags things” isn't a result. I evaluated it with a confusion matrix, precision, recall and F1, across three separate datasets (training, test and unseen):
 
-- **Training set:** 99.5%
-- **Unseen dataset:** 99.3%, close to training, which suggests it generalizes rather than memorizes
+- **Training set:** 99.5% accuracy
+- **Unseen dataset:** 99.3% accuracy, close to training, which suggests it generalizes rather than memorizes
 - Overall **93.8% F1** and **99.6% recall**
 
 For data quality, recall matters most: a missed bad value costs more than a false alarm a person can dismiss in a second.
 
 ## Making it usable
 
-I also designed a responsive dashboard so governance stakeholders could explore flagged inconsistencies across **344,000+ records** interactively.
+I also designed a responsive React dashboard so governance stakeholders could explore flagged inconsistencies across **344,000+ records** interactively.

@@ -76,7 +76,10 @@ const fmtDate = (d: string) =>
                 {pr.repo}
                 <span class="muted">#{pr.number}</span>
               </span>
-              <span class="pr-title">{pr.title}</span>
+              <span class="pr-title">
+                {pr.title}
+                {pr.note && <span class="pr-note">{pr.note}</span>}
+              </span>
               <span class="pr-date mono muted">{fmtDate(pr.date)}</span>
             </a>
           </li>
@@ -93,7 +96,7 @@ const fmtDate = (d: string) =>
   <Section id="about" num="04" label="About">
     <div class="about">
       <p class="about-big">
-        I graduated in {education.end.split(' ')[1]} with a B.Tech in Information Technology. Most of what I know came
+        I graduated from {education.school} in {education.end.split(' ')[1]} with a B.Tech in Information Technology. Most of what I know came
         from shipping things and having them break.
       </p>
       <p>
@@ -223,6 +226,12 @@ const fmtDate = (d: string) =>
   .pr-title {
     font-size: 1.02rem;
     transition: color 0.15s var(--ease);
+  }
+  .pr-note {
+    display: block;
+    font-size: 0.92rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
   }
   .prs-foot {
     margin-top: 1.25rem;

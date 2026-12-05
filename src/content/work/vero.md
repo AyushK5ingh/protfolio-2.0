@@ -5,6 +5,8 @@ summary: An app builder you talk to. Describe what you want, and Vero generates 
 year: '2026'
 role: 'Solo: design, frontend, backend, infra'
 order: 1
+cover: ../../assets/work/vero.png
+coverAlt: Vero’s home screen, with a prompt box asking what you want to build and starter ideas below it.
 stack: [Next.js 15, React 19, tRPC, TanStack Query, Zod, Prisma, PostgreSQL, E2B, Inngest Agent Kit, Docker, Clerk, Tailwind v4, shadcn/ui]
 links:
   - { label: Live demo, href: 'https://veroo-ai.vercel.app/' }

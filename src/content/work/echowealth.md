@@ -5,6 +5,8 @@ summary: A personal-finance backend with a chatbot that answers from your real t
 year: '2025'
 role: 'Solo: API design, data pipeline, AI integration'
 order: 2
+cover: ../../assets/work/echowealth.png
+coverAlt: EchoWealth’s landing page, with a dashboard preview showing income, expenses, balance and a monthly budget bar.
 stack: [Node.js, TypeScript, Express, PostgreSQL, Redis, Docker, JWT, OpenAI, Groq, GitHub Models]
 metrics:
   - { value: '9', label: 'API route groups' }
