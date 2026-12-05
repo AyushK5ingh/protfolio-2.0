@@ -12,6 +12,7 @@
    ===================================================================== */
 import {
   ACESFilmicToneMapping,
+  Box3,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
@@ -43,17 +44,20 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-type Opts = { reduce: boolean };
+type Opts = { reduce: boolean; modelUrl?: string; onCredit?: (text: string) => void };
 type Pose = { x: number; y: number; size: number; yaw: number; pitch: number; kerb: number };
 
-const CAR_LENGTH = 5.6; // world units, used to size the car on screen
+const CAR_LENGTH = 5.4; // world units, used to size the car on screen
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void {
+export function mountCar3D(container: HTMLElement, { reduce, modelUrl, onCredit }: Opts): () => void {
+  let disposed = false;
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   container.append(canvas);
@@ -242,6 +246,8 @@ export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void
   /* ---------- wheels ---------- */
   type Wheel = { steer: Group; spin: Group; front: boolean };
   const wheels: Wheel[] = [];
+  let activeWheels: Wheel[] = wheels;
+  const modelPaint: MeshStandardMaterial[] = [];
   const makeWheel = (x: number, z: number, w: number, r: number, front: boolean) => {
     const steer = new Group();
     steer.position.set(x, r, z);
@@ -327,10 +333,11 @@ export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void
     const accent = new Color(cs.getPropertyValue('--accent').trim() || '#d2232a');
     const dark = document.documentElement.dataset.theme === 'dark';
     paint.color.copy(dark ? new Color('#e8243c') : accent);
-    rim.intensity = dark ? 3.2 : 0;
-    key.intensity = dark ? 1.6 : 2.2;
-    hemi.intensity = dark ? 0.35 : 0.6;
-    scene.environmentIntensity = dark ? 0.5 : 0.62;
+    modelPaint.forEach((m) => m.color.copy(paint.color));
+    rim.intensity = dark ? 4 : 0;
+    key.intensity = dark ? 2.4 : 2.2;
+    hemi.intensity = dark ? 0.55 : 0.6;
+    scene.environmentIntensity = dark ? 0.95 : 0.62;
     glow.color.set(dark ? 0xff5a36 : 0xff2a2a);
     shadowMat.opacity = dark ? 0.9 : 0.75;
   };
@@ -441,6 +448,28 @@ export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void
     renderer.render(scene, camera);
   }
 
+  /* Adaptive quality: if frames are slow for ~2s, lower the pixel ratio;
+     if still slow, fall back from the heavy model to the built-in car. */
+  let slowTime = 0, sampleTime = 0, quality = 2;
+  const adapt = (dt: number) => {
+    if (!dt) return;
+    sampleTime += dt;
+    if (dt > 1 / 28) slowTime += dt;
+    if (sampleTime < 2) return;
+    const slow = slowTime / sampleTime > 0.5;
+    sampleTime = slowTime = 0;
+    if (!slow || quality === 0) return;
+    quality--;
+    if (quality === 1) {
+      renderer.setPixelRatio(1);
+      resize();
+    } else if (modelRoot) {
+      modelRoot.visible = false;
+      car.visible = true;
+      activeWheels = wheels;
+    }
+  };
+
   let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0;
   let raf = 0, last = -1, running = false, visible = true;
   const loop = (now: number) => {
@@ -455,7 +484,7 @@ export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void
     steer = lerp(steer, clamp(vel * 0.01, -0.35, 0.35), 0.1);
 
     applyPose(isFixed() ? poseAt(scrollY) : mobilePose(), 0.12);
-    wheels.forEach((w) => {
+    activeWheels.forEach((w) => {
       w.spin.rotation.z -= speed * dt * 2.2;
       if (w.front) w.steer.rotation.y = steer;
     });
@@ -463,6 +492,7 @@ export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void
     kerbTex.offset.x = kerbOffset;
     car.position.y = Math.sin(clock * 38) * 0.004 * Math.min(speed, 8); // engine shimmy
     render();
+    adapt(dt);
     raf = requestAnimationFrame(loop);
   };
   const start = () => {
@@ -487,13 +517,129 @@ export function mountCar3D(container: HTMLElement, { reduce }: Opts): () => void
   desktopMQ.addEventListener('change', onMQ);
   if (document.fonts?.ready) document.fonts.ready.then(() => buildKeys());
 
+  /* ---------------------------------------------------------------
+     Optional external model (.glb). The hand-built car above stays as
+     the fallback: if no model is configured, or it fails to load, the
+     procedural car is shown.
+     --------------------------------------------------------------- */
+  let modelRoot: Group | null = null;
+  const markReady = () => container.classList.add('is-ready');
+  const loadModel = async (url: string) => {
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await loader.loadAsync(url);
+    if (disposed) return;
+    const root = new Group();
+    const orient = new Group();
+    root.add(orient);
+    orient.add(gltf.scene);
+    root.updateMatrixWorld(true);
+
+    const find = (re: RegExp) => {
+      let hit: Object3D | undefined;
+      gltf.scene.traverse((o) => { if (!hit && re.test(o.name)) hit = o; });
+      return hit;
+    };
+    const centerOf = (o: Object3D) => new Box3().setFromObject(o).getCenter(new Vector3());
+
+    // point the nose at +x: headlights minus rear lights gives the forward direction
+    const head = find(/^Headlight/i), tail = find(/^Rear ?Light/i);
+    if (head && tail) {
+      const f = centerOf(head).sub(centerOf(tail));
+      orient.rotation.y = Math.atan2(f.z, f.x);
+      root.updateMatrixWorld(true);
+    }
+    // fit length, sit on the ground, centre on the origin
+    const box = new Box3().setFromObject(orient);
+    const size = box.getSize(new Vector3());
+    const c = box.getCenter(new Vector3());
+    orient.position.set(-c.x, -box.min.y, -c.z);
+    root.scale.setScalar((CAR_LENGTH - 0.4) / Math.max(size.x, 0.001));
+    root.updateMatrixWorld(true);
+
+    // materials: theme-coloured paint, hide brand badges
+    gltf.scene.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as MeshStandardMaterial[];
+      mats.forEach((m) => {
+        if (/^paint/i.test(m.name) && !modelPaint.includes(m)) {
+          m.map = null;
+          m.metalness = 0.45;
+          m.roughness = 0.35;
+          m.needsUpdate = true;
+          modelPaint.push(m);
+        }
+        if (/logo|badge|emblem/i.test(m.name)) mesh.visible = false;
+      });
+    });
+
+    // wheels: each "Tire.00x" hub becomes steer → spin pivots; calipers steer but don't spin
+    const hubs: Object3D[] = [];
+    gltf.scene.traverse((o) => { if (/^Tire.?d*/i.test(o.name) && !(o as Mesh).isMesh) hubs.push(o); });
+    const newWheels: Wheel[] = [];
+    for (const hub of hubs) {
+      const spinMeshes: Mesh[] = [];
+      const fixedMeshes: Mesh[] = [];
+      let tyre: Mesh | undefined;
+      hub.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        const name = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material).name;
+        if (/^(brake|brembo)$/i.test(name) || /caliper/i.test(name)) fixedMeshes.push(mesh);
+        else spinMeshes.push(mesh);
+        if (/tire|tyre/i.test(name)) tyre = mesh;
+      });
+      if (!tyre || !spinMeshes.length) continue;
+      const steer = new Group();
+      steer.position.copy(root.worldToLocal(centerOf(tyre)));
+      root.add(steer);
+      const spin = new Group();
+      steer.add(spin);
+      root.updateMatrixWorld(true);
+      spinMeshes.forEach((m) => spin.attach(m));
+      fixedMeshes.forEach((m) => steer.attach(m));
+      newWheels.push({ steer, spin, front: steer.position.x > 0 });
+    }
+
+    car.visible = false;
+    yawG.add(root);
+    modelRoot = root;
+    if (newWheels.length) activeWheels = newWheels;
+    readTheme();
+
+    const x = (gltf.asset as { extras?: Record<string, string> })?.extras;
+    if (x && onCredit) {
+      const lic = (x.license || '').replace(/\s*\(.*\)\s*/, '').replace(/^CC-/, 'CC ').replace(/-(\d)/, ' $1');
+      const title = (x.title || '').split('|')[0].trim();
+      onCredit([title, x.author ? `by ${x.author.replace(/\s*\(.*\)\s*/, '')}` : '', lic].filter(Boolean).join(' · '));
+    }
+  };
+
   resize();
   applyPose(isFixed() ? poseAt(scrollY) : mobilePose(), 1);
   render();
-  container.classList.add('is-ready');
+  if (modelUrl) {
+    const fallback = setTimeout(markReady, 9000);
+    loadModel(modelUrl)
+      .catch((err) => console.warn('[car3d] model failed, using built-in car:', err))
+      .finally(() => { clearTimeout(fallback); if (!disposed) { if (reduce) render(); markReady(); } });
+  } else {
+    markReady();
+  }
   start();
 
   return () => {
+    disposed = true;
+    modelRoot?.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
+        Object.values(m).forEach((v) => (v as { isTexture?: boolean })?.isTexture && (v as { dispose: () => void }).dispose());
+        m.dispose();
+      });
+    });
     stop();
     io.disconnect();
     ro.disconnect();

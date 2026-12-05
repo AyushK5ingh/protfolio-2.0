@@ -640,7 +640,16 @@ function initHero3D(signal: AbortSignal) {
     if (signal.aborted) return;
     const { mountCar3D } = await import('./car3d');
     if (signal.aborted) return;
-    const dispose = mountCar3D(box, { reduce: reduce() });
+    // Optional external model, configured per machine in .env.local (see README).
+    const modelUrl = import.meta.env.PUBLIC_CAR_MODEL as string | undefined;
+    const credit = $('.car-credit');
+    const dispose = mountCar3D(box, {
+      reduce: reduce(),
+      modelUrl,
+      onCredit: (text) => {
+        if (credit) credit.textContent = `Model: ${text}.`; // textContent: metadata comes from the file
+      },
+    });
     onCleanup(dispose);
   });
 }

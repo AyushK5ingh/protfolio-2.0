@@ -4,3 +4,6 @@ dist/
 .env
 .env.*
 .DS_Store
+
+# Local-only assets (e.g. models with licences that don't allow publishing)
+public/local/
