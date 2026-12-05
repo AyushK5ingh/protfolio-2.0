@@ -114,7 +114,7 @@ function initScroll(signal: AbortSignal) {
   addEventListener('resize', update, { passive: true, signal });
   update();
 
-  top?.addEventListener('click', () => scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' }), { signal });
+  top?.addEventListener('click', () => smoothScrollTo(0), { signal });
 }
 
 /* ---------------------------------------------------------------------
@@ -565,8 +565,8 @@ function initShortcuts(signal: AbortSignal) {
       const target = k === 'j'
         ? secs.find((s) => s.getBoundingClientRect().top + scrollY > y + 5)
         : [...secs].reverse().find((s) => s.getBoundingClientRect().top + scrollY < y - 5);
-      if (target) scrollTo({ top: target.getBoundingClientRect().top + scrollY - 70, behavior: reduce() ? 'auto' : 'smooth' });
-      else if (k === 'k') scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' });
+      if (target) smoothScrollTo(target.getBoundingClientRect().top + scrollY - 70);
+      else if (k === 'k') smoothScrollTo(0);
     } else if (k === 'g') {
       gPressed = Date.now();
     } else if (gPressed && Date.now() - gPressed < 800) {
@@ -575,6 +575,57 @@ function initShortcuts(signal: AbortSignal) {
       if (routes[k]) location.href = routes[k];
     }
   }, { signal });
+}
+
+/* ---------------------------------------------------------------------
+   15b. Eased scrolling for in-page links (header nav, "All projects", etc.)
+   Runs in the capture phase so it wins over ClientRouter's instant jump.
+   --------------------------------------------------------------------- */
+let scrollRaf = 0;
+function smoothScrollTo(targetY: number) {
+  cancelAnimationFrame(scrollRaf);
+  if (reduce()) return scrollTo(0, targetY);
+  const startY = scrollY;
+  const dist = targetY - startY;
+  const dur = clamp(Math.abs(dist) * 0.45, 450, 1100);
+  const t0 = performance.now();
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const html = document.documentElement;
+  const prev = html.style.scrollBehavior;
+  html.style.scrollBehavior = 'auto'; // we animate ourselves
+  const cancel = () => { cancelAnimationFrame(scrollRaf); html.style.scrollBehavior = prev; off(); };
+  const off = () => { removeEventListener('wheel', cancel); removeEventListener('touchstart', cancel); };
+  addEventListener('wheel', cancel, { passive: true, once: true });
+  addEventListener('touchstart', cancel, { passive: true, once: true });
+  const step = (now: number) => {
+    const t = clamp((now - t0) / dur, 0, 1);
+    scrollTo(0, startY + dist * ease(t));
+    if (t < 1) scrollRaf = requestAnimationFrame(step);
+    else { html.style.scrollBehavior = prev; off(); }
+  };
+  scrollRaf = requestAnimationFrame(step);
+}
+
+function initSmoothAnchors(signal: AbortSignal) {
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element).closest?.('a[href*="#"]') as HTMLAnchorElement | null;
+      if (!a || a.target === '_blank') return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash) return;
+      const el = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const header = $('.site-header');
+      const offset = (header?.offsetHeight ?? 60) + 12;
+      smoothScrollTo(el.getBoundingClientRect().top + scrollY - offset);
+      if (location.hash !== url.hash) history.pushState(history.state, '', url.hash);
+    },
+    { capture: true, signal },
+  );
 }
 
 /* ---------------------------------------------------------------------
@@ -633,6 +684,7 @@ function init() {
   initTilt(signal);
   initTicker(signal);
   initShortcuts(signal);
+  initSmoothAnchors(signal);
   initHero3D(signal);
   greet();
 }

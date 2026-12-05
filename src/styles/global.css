@@ -1,16 +1,21 @@
 /* ------------------------------------------------------------------
    Tokens
    ------------------------------------------------------------------ */
+/* Light: "Marlboro" red on white. */
 :root {
-  --paper: #f4f1ea;
-  --paper-2: #ebe7dc;
-  --ink: #17160f;
-  --muted: #5d594e;
-  --rule: #d6d0c1;
-  --rule-strong: #17160f;
-  --accent: #b5390b;
-  --accent-ink: #fff8f0;
-  --selection: #f3c9ad;
+  --paper: #ffffff;
+  --paper-2: #f6f2f0;
+  --ink: #141010;
+  --muted: #5f5753;
+  --rule: #e6dfdb;
+  --rule-strong: #141010;
+  --accent: #d2232a;
+  --accent-ink: #ffffff;
+  --selection: #f8c9cb;
+  --grad-1: #d2232a;
+  --grad-2: #d2232a;
+  --grad-3: #b01c22;
+  --sunset: linear-gradient(90deg, var(--grad-1), var(--grad-2) 55%, var(--grad-3));
 
   --serif: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -30,16 +35,20 @@
   color-scheme: light;
 }
 
+/* Dark: red and black, like a sunset. */
 :root[data-theme='dark'] {
-  --paper: #13120e;
-  --paper-2: #1c1b16;
-  --ink: #ece7da;
-  --muted: #a39d8e;
-  --rule: #34322a;
-  --rule-strong: #ece7da;
-  --accent: #ff8a4c;
-  --accent-ink: #13120e;
-  --selection: #6b3216;
+  --paper: #0d0908;
+  --paper-2: #1a110f;
+  --ink: #f6ebe3;
+  --muted: #b89f93;
+  --rule: #3a2420;
+  --rule-strong: #f6ebe3;
+  --accent: #ff5a36;
+  --accent-ink: #0d0908;
+  --selection: #7a1d16;
+  --grad-1: #e8243c;
+  --grad-2: #ff6a3d;
+  --grad-3: #ffb347;
   color-scheme: dark;
 }
 
@@ -80,6 +89,11 @@ html {
   background: var(--paper);
   color: var(--ink);
   scroll-padding-top: 5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 body {
   font-family: var(--serif);

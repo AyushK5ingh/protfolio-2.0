@@ -141,7 +141,7 @@
 }
 .scribble path {
   fill: none;
-  stroke: var(--accent);
+  stroke: url(#sunset-stroke);
   stroke-width: 3.2;
   stroke-linecap: round;
   stroke-dasharray: 620;
@@ -198,7 +198,7 @@
   content: '';
   width: 0.45rem;
   height: 0.45rem;
-  background: var(--accent);
+  background: var(--sunset);
   margin-inline: 2.2rem;
   transform: rotate(45deg);
 }
@@ -206,6 +206,39 @@
   to {
     transform: translate3d(-50%, 0, 0);
   }
+}
+
+/* ---------- Theme band across the top of the header ---------- */
+.site-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--sunset);
+}
+
+/* ---------- Dark mode: sunset glow on the horizon of the hero ---------- */
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: -4rem 0 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background:
+    radial-gradient(ellipse 55% 45% at 72% 62%, rgb(232 36 60 / 0.26), transparent 70%),
+    radial-gradient(ellipse 70% 40% at 60% 100%, rgb(255 106 61 / 0.16), transparent 75%),
+    radial-gradient(ellipse 40% 25% at 80% 40%, rgb(255 179 71 / 0.08), transparent 70%);
+}
+[data-theme='dark'] .hero::before {
+  opacity: 1;
 }
 
 /* ---------- Scroll progress (in header) ---------- */
@@ -220,7 +253,7 @@
 .progress span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--sunset);
   transform: scaleX(0);
   transform-origin: left;
 }
