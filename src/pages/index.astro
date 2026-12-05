@@ -25,9 +25,9 @@ const fmtDate = (d: string) =>
       </p>
 
       <h1 id="hero-h">
-        I build product software, and the tests and tooling that{' '}
+        I build AI products end to end, and{' '}
         <em class="scribble"
-          >keep it working.<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"
+          >ship them fast.<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"
             ><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 11"></path></svg
           ></em
         >
@@ -35,12 +35,14 @@ const fmtDate = (d: string) =>
 
       <div class="intro">
         <p>
-          I’m {profile.name}. At GoComet I work on test infrastructure for an AI logistics platform: Playwright suites,
-          a dashboard that tracks 2,150+ nightly tests, and an LLM bot that reviews every pull request. Before that, I built
-          an anomaly-detection system for Nestlé India’s data governance team.
+          I’m {profile.name}, a software engineer at GoComet building LLM tooling for an AI logistics platform: a
+          Claude-powered reviewer on every pull request, Claude Code automation that turns a spreadsheet into shipped
+          work, and the full-stack platform underneath. 205+ commits since August.
         </p>
         <p>
-          I mostly write TypeScript and Go. I like problems where the answer has to be <em>right</em>, not just plausible.
+          On my own time I build AI products from model call to UI. <a href="/work/vero">Vero</a> turns a chat into a
+          running app inside a cloud sandbox; <a href="/work/echowealth">EchoWealth</a> routes across six LLMs over your
+          real finances. Before all this, I shipped unsupervised ML at Nestlé India that hit 99.6% recall with zero labels.
         </p>
         <div class="cta">
           <a class="btn" href={`mailto:${profile.email}`} data-magnetic="0.3">Email me</a>
@@ -49,6 +51,12 @@ const fmtDate = (d: string) =>
           <a class="arrow" data-ext href={profile.socials[1].href} target="_blank" rel="noopener">LinkedIn</a>
         </div>
       </div>
+
+      <figure class="hero-3d" aria-label="Interactive 3D drawing of a neural network running a forward pass">
+        <figcaption class="label">
+          <span class="accent">Fig. 1</span> A forward pass, live. <span class="hint">Drag to rotate · click to fire</span>
+        </figcaption>
+      </figure>
 
       <aside class="now" aria-labelledby="now-h">
         <h2 id="now-h" class="label"><span data-scramble>Now</span> <span class="muted">· {now.updated}</span></h2>
@@ -80,7 +88,7 @@ const fmtDate = (d: string) =>
     <Ledger roles={experience} />
   </Section>
 
-  <Section id="projects" num="02" label="Projects" title="Things I’ve built, and why they’re built that way.">
+  <Section id="projects" num="02" label="Projects" title="AI products I’ve built end to end.">
     <ProjectIndex featured={featured} others={otherProjects} />
   </Section>
 
@@ -122,8 +130,8 @@ const fmtDate = (d: string) =>
         from shipping things and having them break.
       </p>
       <p>
-        I was pre-selected for Google Summer of Code, have solved 300+ problems on LeetCode and CodeChef in C++, and I’m
-        happiest in codebases where the tests are as carefully written as the features.
+        I was pre-selected for Google Summer of Code and have solved 300+ problems on LeetCode and CodeChef in C++. I’m
+        happiest when an idea goes from a prompt in my editor to something real people use in the same week.
       </p>
       <a class="arrow" href="/about">More about me, education and toolbox</a>
     </div>
@@ -148,13 +156,18 @@ const fmtDate = (d: string) =>
     gap: 0.6em;
     margin-bottom: 2rem;
   }
+  .hero-grid {
+    position: relative;
+  }
   h1 {
+    position: relative;
+    z-index: 1;
     grid-column: 1 / -1;
     font-size: var(--step-4);
     font-weight: 380;
     letter-spacing: -0.025em;
     line-height: 1.02;
-    max-width: 17ch;
+    max-width: 13ch;
   }
   h1 em {
     color: var(--accent);
@@ -188,6 +201,55 @@ const fmtDate = (d: string) =>
   .btn:hover {
     background: var(--accent);
     color: var(--accent-ink);
+  }
+  .hero-3d {
+    position: absolute;
+    z-index: 0;
+    right: var(--gutter);
+    top: -2.5rem;
+    width: min(50%, 640px);
+    height: 540px;
+    margin: 0;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .hero-3d.is-dragging {
+    cursor: grabbing;
+  }
+  .hero-3d :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.2s var(--ease);
+    -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  }
+  .hero-3d:global(.is-ready) :global(canvas) {
+    opacity: 1;
+  }
+  .hero-3d figcaption {
+    position: absolute;
+    right: 0;
+    top: 0;
+    text-align: right;
+    pointer-events: none;
+  }
+  .hero-3d :global(.no-webgl) figcaption,
+  .hero-3d:global(.no-webgl) {
+    display: none;
+  }
+  .hint {
+    display: block;
+    margin-top: 0.2rem;
+    opacity: 0.8;
+  }
+  .intro,
+  .now,
+  .hero-meta {
+    position: relative;
+    z-index: 1;
   }
   .now {
     grid-column: 3;
@@ -276,6 +338,24 @@ const fmtDate = (d: string) =>
   @media (max-width: 1020px) {
     .hero-grid {
       grid-template-columns: var(--label-col) minmax(0, 1fr);
+    }
+    .hero-3d {
+      position: relative;
+      right: auto;
+      top: auto;
+      grid-column: 1 / -1;
+      width: 100%;
+      height: 380px;
+      margin-top: 2rem;
+    }
+    .hero-3d figcaption {
+      top: auto;
+      bottom: 0;
+      left: 0;
+      text-align: left;
+    }
+    h1 {
+      max-width: 16ch;
     }
     .now {
       grid-column: 2;

@@ -578,7 +578,24 @@ function initShortcuts(signal: AbortSignal) {
 }
 
 /* ---------------------------------------------------------------------
-   16. Console note for the curious
+   16. Hero 3D network (three.js), lazy-loaded after first paint
+   --------------------------------------------------------------------- */
+function initHero3D(signal: AbortSignal) {
+  const box = $('.hero-3d');
+  if (!box) return;
+  const idle = (cb: () => void) =>
+    'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1200 }) : setTimeout(cb, 300);
+  idle(async () => {
+    if (signal.aborted) return;
+    const { mountHero3D } = await import('./hero3d');
+    if (signal.aborted) return;
+    const dispose = mountHero3D(box, { reduce: reduce() });
+    onCleanup(dispose);
+  });
+}
+
+/* ---------------------------------------------------------------------
+   17. Console note for the curious
    --------------------------------------------------------------------- */
 let greeted = false;
 function greet() {
@@ -616,6 +633,7 @@ function init() {
   initTilt(signal);
   initTicker(signal);
   initShortcuts(signal);
+  initHero3D(signal);
   greet();
 }
 

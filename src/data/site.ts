@@ -5,14 +5,14 @@
 export const profile = {
   name: 'Ayush Kumar Singh',
   shortName: 'Ayush',
-  role: 'Software engineer',
+  role: 'AI & software engineer',
   location: 'Bengaluru, India',
   timezone: 'Asia/Kolkata',
   email: 'ayushks1602@gmail.com',
   url: 'https://www.ayushk5ingh.tech',
   resume: 'https://drive.google.com/file/d/1_DXBJJjtbSq97SvSdv6LX98GWWdWXGIX/view?usp=drive_link',
   description:
-    'Ayush Kumar Singh is a full-stack engineer working on product code, test infrastructure and CI. SDE intern at GoComet, previously Nestlé India.',
+    'Ayush Kumar Singh is an AI and full-stack software engineer who ships LLM-powered products end to end. SDE at GoComet, previously ML at Nestlé India.',
   socials: [
     { label: 'GitHub', handle: 'AyushK5ingh', href: 'https://github.com/AyushK5ingh' },
     { label: 'LinkedIn', handle: 'ayushk5ingh', href: 'https://linkedin.com/in/ayushk5ingh' },
@@ -23,12 +23,12 @@ export const profile = {
 
 // Running strip under the hero. Every figure comes from the resume or GitHub.
 export const ticker: { value: string; label: string }[] = [
-  { value: '2,150+', label: 'nightly tests tracked' },
-  { value: '190+', label: 'Playwright tests written' },
-  { value: '60', label: 'flaky CI tests stabilized' },
+  { value: '205+', label: 'commits shipped at GoComet' },
+  { value: '40k+', label: 'lines of production code' },
+  { value: '6+', label: 'LLMs orchestrated in one product' },
+  { value: '0', label: 'labels needed by my ML detector' },
+  { value: '99.6%', label: 'recall on enterprise data' },
   { value: '10', label: 'open-source PRs merged' },
-  { value: '93.8%', label: 'F1 on unlabeled data' },
-  { value: '344k+', label: 'records checked' },
   { value: '300+', label: 'DSA problems in C++' },
   { value: 'GSoC', label: 'pre-selected' },
 ];
@@ -36,7 +36,8 @@ export const ticker: { value: string; label: string }[] = [
 export const now = {
   updated: 'Dec 2026',
   items: [
-    'Writing Playwright suites and CI tooling for GoComet’s logistics platform.',
+    'Building LLM tooling and agent workflows for GoComet’s AI logistics platform.',
+    'Shipping AI side projects end to end: agents, sandboxes, multi-model routing.',
     'Contributing to open source: freeCodeCamp, Layer5 and Meshery so far.',
   ],
 };
@@ -65,18 +66,19 @@ export const experience: Role[] = [
     start: 'Aug 2026',
     end: 'Present',
     summary:
-      'I work on the tooling that tells the team whether the product still works: tests, the dashboard that tracks them, and automation around pull requests.',
+      'I build the AI tooling that makes a whole engineering team faster: an LLM that reviews every pull request, Claude Code automation that writes and ships work, and the full-stack platform underneath.',
     points: [
-      'Contributed to QA Run Board, the team’s test-analytics platform (Next.js, TypeScript, PostgreSQL). It tracks 2,150+ nightly tests, ingests results from Jenkins and GitHub Actions, and gates access with Google OAuth.',
-      'Built an LLM-powered PR review bot in Node.js on the Anthropic API. It reviews every PR against a shared rulebook, with cost guardrails so a large diff can’t run up the bill. Also wrote a Claude Code skill that turns a regression sheet into a ready-to-review PR.',
-      'Designed an API-driven Playwright framework for Track AWB and Teleport Guarantee: 190+ new tests, 60 flaky CI tests stabilized, 4 real product bugs caught.',
+      'Built an LLM-powered PR review bot in Node.js on the Anthropic API. It reviews every pull request against a shared engineering rulebook, with cost guardrails on token spend so it scales to every PR.',
+      'Wrote a Claude Code skill that automates the regression-to-PR workflow: it reads the regression sheet, writes the automation and prepares a review-ready pull request.',
+      'Shipped full-stack features on QA Run Board (Next.js, TypeScript, PostgreSQL): ingestion pipelines from Jenkins and GitHub Actions, Google OAuth access control, analytics across 2,150+ nightly runs.',
+      'Designed an API-driven Playwright framework for two product lines (Track AWB, Teleport Guarantee) that caught 4 product bugs before release.',
     ],
     metrics: [
-      { value: '2,150+', label: 'nightly tests tracked' },
-      { value: '190+', label: 'new Playwright tests' },
-      { value: '60', label: 'flaky tests stabilized' },
+      { value: '205+', label: 'commits shipped' },
+      { value: '40k+', label: 'lines of code' },
+      { value: '4', label: 'bugs caught pre-release' },
     ],
-    stack: ['TypeScript', 'Next.js', 'PostgreSQL', 'Playwright', 'Node.js', 'Anthropic API', 'Jenkins', 'GitHub Actions'],
+    stack: ['Anthropic API', 'Claude Code', 'Node.js', 'TypeScript', 'Next.js', 'PostgreSQL', 'GitHub Actions', 'Jenkins', 'Playwright'],
   },
   {
     company: 'Nestlé India',
@@ -86,7 +88,7 @@ export const experience: Role[] = [
     start: 'Apr 2025',
     end: 'Jul 2025',
     summary:
-      'Enterprise data arrives messy and unlabeled. I built a system that finds the bad cells without anyone labeling them first.',
+      'I shipped an ML system that finds bad data in enterprise datasets without a single labeled example, and the dashboard people use to act on it.',
     points: [
       'Architected a hybrid detector: deterministic rules for known error types plus an Isolation Forest for the unknown ones. Validated with confusion matrices across 3 datasets: 99.5% accuracy on training data, 99.3% on unseen data.',
       'Built a column-type inference step (numerical, categorical, datetime) that picks the right SQL/NoSQL validation rules per column, bringing misclassification down to 0.50%.',
@@ -120,7 +122,7 @@ export const featured: Project[] = [
     preview: 'vero.png',
     name: 'Vero',
     year: '2026',
-    line: 'Describe an app in chat, watch it get built and run in a sandbox.',
+    line: 'AI app builder: chat in, running app out. Agent workflows, cloud sandboxes, live preview.',
     stack: ['Next.js 15', 'React 19', 'tRPC', 'PostgreSQL', 'E2B', 'Inngest'],
     repo: 'https://github.com/AyushK5ingh/vero',
     demo: 'https://veroo-ai.vercel.app/',
@@ -130,7 +132,7 @@ export const featured: Project[] = [
     preview: 'echowealth.png',
     name: 'EchoWealth',
     year: '2025',
-    line: 'Personal finance API with a chatbot that actually knows your numbers.',
+    line: 'Finance assistant that routes across 6+ LLMs (GPT-4o, DeepSeek-V3, Llama 3.3) over your real data.',
     stack: ['Node.js', 'TypeScript', 'PostgreSQL', 'Redis', 'Docker'],
     repo: 'https://github.com/AyushK5ingh/EchoWealth',
     demo: 'https://ai-finance-rust.vercel.app/',
@@ -139,7 +141,7 @@ export const featured: Project[] = [
     slug: 'anomaly-detection',
     name: 'Anomaly detection',
     year: '2025',
-    line: 'Rules + Isolation Forest to find bad data without labels. Built at Nestlé.',
+    line: 'Unsupervised ML that finds bad data with zero labels. 99.6% recall. Built at Nestlé.',
     stack: ['Python', 'pandas', 'scikit-learn'],
     // Repo link intentionally omitted: the public repo contains NDA/data files. Re-add once cleaned.
   },
@@ -252,6 +254,7 @@ export const certifications = [
 ];
 
 export const toolbox: { group: string; items: string[] }[] = [
+  { group: 'AI', items: ['Anthropic API', 'Claude Code', 'OpenAI API', 'LLM integration', 'Agent workflows (Inngest)', 'Code sandboxes (E2B)', 'Multi-model routing'] },
   { group: 'Languages', items: ['TypeScript', 'JavaScript', 'Go', 'Python', 'C++', 'Java'] },
   { group: 'Frontend', items: ['React', 'Next.js', 'Redux', 'Context API', 'Tailwind CSS', 'HTML/CSS', 'Figma'] },
   { group: 'Backend', items: ['Node.js', 'Express', 'Bun', 'tRPC', 'GraphQL', 'REST', 'Socket.io', 'Drizzle', 'OAuth / RBAC'] },
@@ -259,6 +262,5 @@ export const toolbox: { group: string; items: string[] }[] = [
   { group: 'ML', items: ['Python', 'pandas', 'NumPy', 'scikit-learn', 'Isolation Forest', 'openpyxl'] },
   { group: 'Testing', items: ['Playwright', 'Jest', 'Vitest', 'Cypress', 'Postman', 'TDD'] },
   { group: 'Infra', items: ['Docker', 'GitHub Actions', 'Jenkins', 'SonarQube', 'Git'] },
-  { group: 'AI', items: ['Anthropic API', 'Claude Code', 'OpenAI API'] },
   { group: 'Concepts', items: ['Data structures & algorithms', 'System design', 'Microservices', 'OOP', 'Agile'] },
 ];
