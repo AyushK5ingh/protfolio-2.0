@@ -59,11 +59,10 @@ const fmtDate = (d: string) =>
         </div>
       </div>
 
-      <figure class="hero-3d" aria-label="Interactive 3D drawing of a neural network running a forward pass">
-        <figcaption class="label">
-          <span class="accent">Fig. 1</span> A forward pass, live. <span class="hint">Drag to rotate · click to fire</span>
-        </figcaption>
-      </figure>
+      <div class="hero-3d" role="img" aria-label="3D model of an open-wheel race car that spins and moves as you scroll"></div>
+      <p class="label car-caption">
+        <span class="accent">Fig. 1</span> AKS-26, modelled in three.js. <span class="hint">Scroll to drive</span>
+      </p>
 
       <aside class="now" aria-labelledby="now-h">
         <h2 id="now-h" class="label"><span data-scramble>Now</span> <span class="muted">· {now.updated}</span></h2>
@@ -210,19 +209,14 @@ const fmtDate = (d: string) =>
     color: var(--accent-ink);
     filter: brightness(1.08) saturate(1.1);
   }
+  /* Car stage. Small screens: a block in the hero. Desktop: fixed behind the whole page. */
   .hero-3d {
-    position: absolute;
-    z-index: 0;
-    right: var(--gutter);
-    top: -2.5rem;
-    width: min(50%, 640px);
-    height: 540px;
-    margin: 0;
-    cursor: grab;
-    touch-action: pan-y;
-  }
-  .hero-3d.is-dragging {
-    cursor: grabbing;
+    position: relative;
+    grid-column: 1 / -1;
+    width: 100%;
+    height: clamp(260px, 62vw, 420px);
+    margin-top: 1.5rem;
+    pointer-events: none;
   }
   .hero-3d :global(canvas) {
     position: absolute;
@@ -230,23 +224,52 @@ const fmtDate = (d: string) =>
     width: 100%;
     height: 100%;
     opacity: 0;
-    transition: opacity 1.2s var(--ease);
-    -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
-    mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+    transition: opacity 1.4s var(--ease);
   }
   .hero-3d:global(.is-ready) :global(canvas) {
     opacity: 1;
   }
-  .hero-3d figcaption {
-    position: absolute;
-    right: 0;
-    top: 0;
-    text-align: right;
-    pointer-events: none;
-  }
-  .hero-3d :global(.no-webgl) figcaption,
-  .hero-3d:global(.no-webgl) {
+  .hero-3d:global(.no-webgl),
+  .hero-3d:global(.no-webgl) + .car-caption {
     display: none;
+  }
+  .car-caption {
+    grid-column: 1 / -1;
+    margin-top: 0.5rem;
+    position: relative;
+    z-index: 1;
+  }
+  @media (min-width: 1100px) {
+    .hero-3d {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      z-index: 0;
+    }
+    /* reduced motion: park the car in the hero instead of following the page */
+    .hero-3d:global(.is-static) {
+      position: absolute;
+      inset: auto;
+      right: var(--gutter);
+      top: -2.5rem;
+      width: min(52%, 660px);
+      height: 540px;
+    }
+    .car-caption {
+      position: absolute;
+      top: 0;
+      right: var(--gutter);
+      margin: 0;
+      text-align: right;
+    }
+  }
+  /* keep later sections and the footer above the fixed car */
+  :global(main > section:not(.hero)),
+  :global(.site-footer) {
+    position: relative;
+    z-index: 1;
   }
   .hint {
     display: block;
@@ -346,21 +369,6 @@ const fmtDate = (d: string) =>
   @media (max-width: 1020px) {
     .hero-grid {
       grid-template-columns: var(--label-col) minmax(0, 1fr);
-    }
-    .hero-3d {
-      position: relative;
-      right: auto;
-      top: auto;
-      grid-column: 1 / -1;
-      width: 100%;
-      height: 380px;
-      margin-top: 2rem;
-    }
-    .hero-3d figcaption {
-      top: auto;
-      bottom: 0;
-      left: 0;
-      text-align: left;
     }
     h1 {
       max-width: 16ch;

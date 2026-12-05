@@ -629,7 +629,7 @@ function initSmoothAnchors(signal: AbortSignal) {
 }
 
 /* ---------------------------------------------------------------------
-   16. Hero 3D network (three.js), lazy-loaded after first paint
+   16. Hero 3D race car (three.js), lazy-loaded after first paint
    --------------------------------------------------------------------- */
 function initHero3D(signal: AbortSignal) {
   const box = $('.hero-3d');
@@ -638,9 +638,9 @@ function initHero3D(signal: AbortSignal) {
     'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1200 }) : setTimeout(cb, 300);
   idle(async () => {
     if (signal.aborted) return;
-    const { mountHero3D } = await import('./hero3d');
+    const { mountCar3D } = await import('./car3d');
     if (signal.aborted) return;
-    const dispose = mountHero3D(box, { reduce: reduce() });
+    const dispose = mountCar3D(box, { reduce: reduce() });
     onCleanup(dispose);
   });
 }
