@@ -1,0 +1,196 @@
+---
+import type { Project } from '../data/site';
+interface Props {
+  featured: Project[];
+  others: Project[];
+}
+const { featured, others } = Astro.props;
+---
+
+<ol role="list" class="featured">
+  {
+    featured.map((p, i) => (
+      <li class="feat">
+        <span class="idx mono">{String(i + 1).padStart(2, '0')}</span>
+        <div class="feat-main">
+          <h3>
+            {p.slug ? <a href={`/work/${p.slug}`}>{p.name}</a> : p.name}
+          </h3>
+          <p class="line">{p.line}</p>
+          <ul role="list" class="stack">
+            {p.stack.map((s) => (
+              <li>{s}</li>
+            ))}
+          </ul>
+        </div>
+        <div class="feat-links">
+          {p.slug && (
+            <a class="arrow" href={`/work/${p.slug}`}>
+              Case study
+            </a>
+          )}
+          {p.demo && (
+            <a class="arrow" data-ext href={p.demo} target="_blank" rel="noopener">
+              Live
+            </a>
+          )}
+          {p.repo && (
+            <a class="arrow" data-ext href={p.repo} target="_blank" rel="noopener">
+              Code
+            </a>
+          )}
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<h3 class="label also">Also built</h3>
+<table class="others">
+  <thead class="visually-hidden">
+    <tr>
+      <th scope="col">Year</th>
+      <th scope="col">Project</th>
+      <th scope="col">Links</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      others.map((p) => (
+        <tr>
+          <td class="mono muted year">{p.year}</td>
+          <td>
+            <span class="o-name">{p.name}</span>
+            <span class="o-line">{p.line}</span>
+            <ul role="list" class="stack">
+              {p.stack.map((s) => (
+                <li>{s}</li>
+              ))}
+            </ul>
+          </td>
+          <td class="o-links">
+            {p.demo && (
+              <a class="arrow" data-ext href={p.demo} target="_blank" rel="noopener">
+                Live
+              </a>
+            )}
+            {p.repo && (
+              <a class="arrow" data-ext href={p.repo} target="_blank" rel="noopener">
+                Code
+              </a>
+            )}
+          </td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<style>
+  .featured {
+    border-top: 1px solid var(--rule);
+  }
+  .feat {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    gap: 1.25rem 1.5rem;
+    padding-block: 1.75rem;
+    border-bottom: 1px solid var(--rule);
+    transition: background-color 0.2s var(--ease);
+  }
+  .idx {
+    font-size: var(--step--1);
+    color: var(--accent);
+    padding-top: 0.9rem;
+  }
+  .feat h3 {
+    font-size: var(--step-3);
+    font-weight: 400;
+  }
+  .feat h3 a {
+    text-decoration: none;
+  }
+  .feat h3 a:hover {
+    font-style: italic;
+  }
+  .line {
+    margin-block: 0.6rem 0.9rem;
+    font-size: var(--step-1);
+    line-height: 1.4;
+    max-width: 34rem;
+  }
+  .feat-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding-top: 0.9rem;
+    min-width: 7.5rem;
+  }
+
+  .also {
+    margin-top: 3.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .others {
+    width: 100%;
+    border-collapse: collapse;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .others td {
+    vertical-align: top;
+    padding-block: 1.1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .year {
+    width: 4.5rem;
+    font-size: var(--step--1);
+    padding-top: 1.35rem !important;
+  }
+  .o-name {
+    font-size: var(--step-1);
+    margin-right: 0.6rem;
+  }
+  .o-line {
+    display: block;
+    color: var(--muted);
+    margin-block: 0.2rem 0.4rem;
+    max-width: 38rem;
+  }
+  .o-links {
+    text-align: right;
+    white-space: nowrap;
+    padding-top: 1.35rem !important;
+  }
+  .o-links a + a {
+    margin-left: 1.1rem;
+  }
+
+  @media (max-width: 760px) {
+    .feat {
+      grid-template-columns: 2rem minmax(0, 1fr);
+    }
+    .feat-links {
+      grid-column: 2;
+      flex-direction: row;
+      gap: 1.25rem;
+      padding-top: 0;
+    }
+    .year {
+      width: 3rem;
+    }
+    .others tr {
+      display: grid;
+      grid-template-columns: 3rem 1fr;
+      border-bottom: 1px solid var(--rule);
+    }
+    .others td {
+      border: 0;
+    }
+    .o-links {
+      grid-column: 2;
+      text-align: left;
+      padding-top: 0 !important;
+    }
+  }
+</style>

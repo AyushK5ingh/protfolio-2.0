@@ -1,0 +1,67 @@
+---
+// Editorial section: a sticky margin label (§01 Work) and content to the right.
+interface Props {
+  id: string;
+  num: string;
+  label: string;
+  title?: string;
+}
+const { id, num, label, title } = Astro.props;
+---
+
+<section id={id} class="section" aria-labelledby={`${id}-h`}>
+  <div class="wrap grid">
+    <div class="margin">
+      <p class="label"><span class="num">§{num}</span> {label}</p>
+    </div>
+    <div class="body">
+      {title ? <h2 id={`${id}-h`} class="title">{title}</h2> : <h2 id={`${id}-h`} class="visually-hidden">{label}</h2>}
+      <slot />
+    </div>
+  </div>
+</section>
+
+<style>
+  .section {
+    padding-top: clamp(4rem, 9vw, 7.5rem);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: var(--label-col) minmax(0, 1fr);
+    gap: 0 3rem;
+  }
+  .margin {
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 0.9rem;
+  }
+  .margin .label {
+    position: sticky;
+    top: 5rem;
+  }
+  .num {
+    color: var(--accent);
+    margin-right: 0.4em;
+  }
+  .body {
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 0.9rem;
+    min-width: 0;
+  }
+  .title {
+    font-size: var(--step-3);
+    max-width: 22ch;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+  @media (max-width: 760px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+    .body {
+      border-top: 0;
+      padding-top: 1.25rem;
+    }
+    .margin .label {
+      position: static;
+    }
+  }
+</style>

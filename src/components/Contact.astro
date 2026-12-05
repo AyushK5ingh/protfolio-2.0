@@ -1,0 +1,114 @@
+---
+import Section from './Section.astro';
+import { profile } from '../data/site';
+---
+
+<Section id="contact" num="05" label="Contact">
+  <p class="label">The fastest way to reach me</p>
+  <p class="mail">
+    <a href={`mailto:${profile.email}`}>{profile.email}</a>
+  </p>
+  <div class="row">
+    <button class="copy-btn mono" type="button" data-copy={profile.email}>Copy address</button>
+    <span class="copy-status mono muted" role="status" aria-live="polite"></span>
+  </div>
+  <p class="note">
+    I read everything. Roles, open-source collaborations, or questions about anything on this page are all welcome.
+  </p>
+  <ul role="list" class="socials">
+    {
+      profile.socials.map((s) => (
+        <li>
+          <span class="label">{s.label}</span>
+          <a href={s.href} target="_blank" rel="me noopener">
+            {s.handle}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Section>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('.copy-btn');
+  const status = document.querySelector<HTMLElement>('.copy-status');
+  btn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy ?? '');
+      if (status) status.textContent = 'Copied.';
+    } catch {
+      if (status) status.textContent = 'Couldn’t copy. Select the address above.';
+    }
+    setTimeout(() => status && (status.textContent = ''), 2500);
+  });
+</script>
+
+<style>
+  .mail {
+    font-size: clamp(1.7rem, 0.9rem + 4.2vw, 4.4rem);
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+    margin-top: 0.6rem;
+    overflow-wrap: anywhere;
+  }
+  .mail a {
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+    text-decoration-color: var(--accent);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .copy-btn {
+    font-size: var(--step--1);
+    background: none;
+    border: 1px solid var(--rule);
+    padding: 0.45rem 0.8rem;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  .copy-btn:hover {
+    border-color: var(--ink);
+  }
+  .copy-status {
+    font-size: var(--step--1);
+  }
+  .note {
+    margin-top: 2rem;
+    max-width: 34rem;
+  }
+  .socials {
+    margin-top: 2.5rem;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--rule);
+  }
+  .socials li {
+    padding: 0.9rem 1rem 0.9rem 0;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .socials li + li {
+    padding-left: 1rem;
+    border-left: 1px solid var(--rule);
+  }
+  .socials a {
+    font-family: var(--mono);
+    font-size: 0.92rem;
+  }
+  @media (max-width: 760px) {
+    .socials {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .socials li:nth-child(3) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .socials li:nth-child(n + 3) {
+      border-top: 1px solid var(--rule);
+    }
+  }
+</style>

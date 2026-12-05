@@ -1,0 +1,270 @@
+---
+import Base from '../layouts/Base.astro';
+import Section from '../components/Section.astro';
+import Ledger from '../components/Ledger.astro';
+import ProjectIndex from '../components/ProjectIndex.astro';
+import Contact from '../components/Contact.astro';
+import { profile, now, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
+
+const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
+const orgs = [...new Set(pullRequests.map((p) => p.repo))];
+const fmtDate = (d: string) =>
+  d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+---
+
+<Base>
+  <!-- Hero -->
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap hero-grid">
+      <p class="label hero-meta">
+        <span>{profile.role}</span>
+        <span aria-hidden="true">·</span>
+        <span>{profile.location}</span>
+        <span aria-hidden="true">·</span>
+        <span>Currently at GoComet</span>
+      </p>
+
+      <h1 id="hero-h">
+        I build product software, and the tests and tooling that <em>keep it working.</em>
+      </h1>
+
+      <div class="intro">
+        <p>
+          I’m {profile.name}. At GoComet I work on test infrastructure for an AI logistics platform: Playwright suites,
+          a dashboard that tracks 2,150+ nightly tests, and an LLM bot that reviews every pull request. Before that, I built
+          an anomaly-detection system for Nestlé India’s data governance team.
+        </p>
+        <p>
+          I mostly write TypeScript and Go. I like problems where the answer has to be <em>right</em>, not just plausible.
+        </p>
+        <div class="cta">
+          <a class="btn" href={`mailto:${profile.email}`}>Email me</a>
+          <a class="arrow" data-ext href={profile.resume} target="_blank" rel="noopener">Résumé</a>
+          <a class="arrow" data-ext href={profile.socials[0].href} target="_blank" rel="noopener">GitHub</a>
+          <a class="arrow" data-ext href={profile.socials[1].href} target="_blank" rel="noopener">LinkedIn</a>
+        </div>
+      </div>
+
+      <aside class="now" aria-labelledby="now-h">
+        <h2 id="now-h" class="label">Now <span class="muted">· {now.updated}</span></h2>
+        <ul role="list">
+          {now.items.map((i) => <li>{i}</li>)}
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <Section id="work" num="01" label="Work" title="Where I’ve shipped, and what changed because of it.">
+    <Ledger roles={experience} />
+  </Section>
+
+  <Section id="projects" num="02" label="Projects" title="Things I’ve built, and why they’re built that way.">
+    <ProjectIndex featured={featured} others={otherProjects} />
+  </Section>
+
+  <Section id="open-source" num="03" label="Open source" title="Small fixes in big codebases.">
+    <p class="lede">
+      {pullRequests.length} merged pull requests across {orgs.slice(0, -1).join(', ')} and {orgs.at(-1)}. Mostly curriculum tests, accessibility and a
+      client-side bug in freeCodeCamp: the kind of work where you read far more code than you write.
+    </p>
+    <ol role="list" class="prs">
+      {
+        pullRequests.map((pr) => (
+          <li>
+            <a href={pr.href} target="_blank" rel="noopener">
+              <span class="pr-ref mono">
+                {pr.repo}
+                <span class="muted">#{pr.number}</span>
+              </span>
+              <span class="pr-title">{pr.title}</span>
+              <span class="pr-date mono muted">{fmtDate(pr.date)}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="prs-foot">
+      <a class="arrow" data-ext href={fccAllMerged} target="_blank" rel="noopener">
+        All {fccCount} freeCodeCamp PRs on GitHub
+      </a>
+    </p>
+  </Section>
+
+  <Section id="about" num="04" label="About">
+    <div class="about">
+      <p class="about-big">
+        I graduated in {education.end.split(' ')[1]} with a B.Tech in Information Technology. Most of what I know came
+        from shipping things and having them break.
+      </p>
+      <p>
+        I was pre-selected for Google Summer of Code, have solved 300+ problems on LeetCode and CodeChef in C++, and I’m
+        happiest in codebases where the tests are as carefully written as the features.
+      </p>
+      <a class="arrow" href="/about">More about me, education and toolbox</a>
+    </div>
+  </Section>
+
+  <Contact />
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(3rem, 8vw, 6.5rem);
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: var(--label-col) minmax(0, 1fr) 17rem;
+    gap: 0 3rem;
+  }
+  .hero-meta {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6em;
+    margin-bottom: 2rem;
+  }
+  h1 {
+    grid-column: 1 / -1;
+    font-size: var(--step-4);
+    font-weight: 380;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+    max-width: 17ch;
+  }
+  h1 em {
+    color: var(--accent);
+    font-weight: 360;
+  }
+  .intro {
+    grid-column: 2;
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+    max-width: 36rem;
+  }
+  .intro p + p {
+    margin-top: 1rem;
+  }
+  .cta {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.6rem;
+  }
+  .btn {
+    font-family: var(--mono);
+    font-size: var(--step--1);
+    text-decoration: none;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0.7rem 1.1rem;
+    border-radius: 2px;
+    transition: background-color 0.15s var(--ease);
+  }
+  .btn:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .now {
+    grid-column: 3;
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 0.8rem;
+    align-self: start;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .now ul {
+    margin-top: 0.8rem;
+    display: grid;
+    gap: 0.7rem;
+  }
+  .now li {
+    padding-left: 1rem;
+    position: relative;
+  }
+  .now li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.62em;
+    width: 0.4rem;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  .lede {
+    font-size: var(--step-1);
+    line-height: 1.45;
+    max-width: 38rem;
+    margin-bottom: 2rem;
+  }
+  .prs {
+    border-top: 1px solid var(--rule);
+  }
+  .prs a {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr) 7rem;
+    gap: 1rem;
+    padding-block: 0.8rem;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    align-items: baseline;
+  }
+  .prs a:hover .pr-title {
+    color: var(--accent);
+  }
+  .pr-ref,
+  .pr-date {
+    font-size: var(--step--1);
+  }
+  .pr-date {
+    text-align: right;
+  }
+  .pr-title {
+    font-size: 1.02rem;
+    transition: color 0.15s var(--ease);
+  }
+  .prs-foot {
+    margin-top: 1.25rem;
+  }
+
+  .about {
+    max-width: 40rem;
+  }
+  .about-big {
+    font-size: var(--step-2);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin-bottom: 1.25rem;
+  }
+  .about .arrow {
+    display: inline-flex;
+    margin-top: 1.5rem;
+  }
+
+  @media (max-width: 1020px) {
+    .hero-grid {
+      grid-template-columns: var(--label-col) minmax(0, 1fr);
+    }
+    .now {
+      grid-column: 2;
+    }
+  }
+  @media (max-width: 760px) {
+    .hero-grid {
+      grid-template-columns: 1fr;
+    }
+    .intro,
+    .now {
+      grid-column: 1;
+    }
+    .prs a {
+      grid-template-columns: 1fr auto;
+      gap: 0.2rem 1rem;
+    }
+    .pr-title {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+</style>

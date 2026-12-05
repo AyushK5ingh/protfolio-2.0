@@ -1,0 +1,187 @@
+---
+import type { Role } from '../data/site';
+interface Props {
+  roles: Role[];
+}
+const { roles } = Astro.props;
+---
+
+<ol role="list" class="ledger">
+  {
+    roles.map((r) => (
+      <li class="entry">
+        <div class="when mono">
+          <span>{r.start}</span>
+          <span class="dash" aria-hidden="true">
+            —
+          </span>
+          <span class={r.end === 'Present' ? 'accent' : ''}>{r.end}</span>
+          <span class="place muted">{r.place}</span>
+        </div>
+
+        <div class="what">
+          <h3>
+            {r.company}
+            <span class="role">{r.title}</span>
+          </h3>
+          <p class="team label">{r.team}</p>
+          <p class="summary">{r.summary}</p>
+
+          <dl class="metrics">
+            {r.metrics.map((m) => (
+              <div>
+                <dt class="label">{m.label}</dt>
+                <dd>{m.value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <ul class="points">
+            {r.points.map((p) => (
+              <li>{p}</li>
+            ))}
+          </ul>
+
+          <div class="foot">
+            <ul role="list" class="stack">
+              {r.stack.map((s) => (
+                <li>{s}</li>
+              ))}
+            </ul>
+            {r.link && (
+              <a class="arrow" href={r.link.href}>
+                {r.link.label}
+              </a>
+            )}
+          </div>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .ledger {
+    display: grid;
+    gap: clamp(3rem, 6vw, 4.5rem);
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 0 2rem;
+  }
+  .when {
+    font-size: var(--step--1);
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.4em;
+    align-content: start;
+    padding-top: 0.55rem;
+  }
+  .place {
+    flex-basis: 100%;
+    margin-top: 0.2rem;
+  }
+  h3 {
+    font-size: var(--step-2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.75rem;
+  }
+  .role {
+    font-style: italic;
+    font-size: var(--step-1);
+    color: var(--muted);
+    font-weight: 380;
+  }
+  .team {
+    margin-top: 0.4rem;
+  }
+  .summary {
+    margin-top: 1.1rem;
+    font-size: var(--step-1);
+    line-height: 1.45;
+    max-width: 36rem;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-block: 2rem 1.75rem;
+    border-block: 1px solid var(--rule);
+  }
+  .metrics > div {
+    padding: 1rem 1rem 1.1rem 0;
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+  .metrics > div + div {
+    padding-left: 1rem;
+    border-left: 1px solid var(--rule);
+  }
+  .metrics dd {
+    font-size: var(--step-3);
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.02em;
+    font-weight: 380;
+  }
+  .metrics dt {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+  }
+
+  .points {
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.85rem;
+    max-width: 42rem;
+  }
+  .points li {
+    position: relative;
+    padding-left: 1.5rem;
+  }
+  .points li::before {
+    content: '–';
+    position: absolute;
+    left: 0;
+    color: var(--muted);
+  }
+  .foot {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  @media (max-width: 760px) {
+    .entry {
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+    .when {
+      padding-top: 0;
+    }
+    .place {
+      flex-basis: auto;
+      margin: 0 0 0 0.6em;
+    }
+    .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .metrics > div:nth-child(3) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .metrics > div:nth-child(n + 3) {
+      border-top: 1px solid var(--rule);
+    }
+  }
+</style>

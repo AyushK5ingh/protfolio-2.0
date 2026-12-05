@@ -1,0 +1,203 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const entries = (await getCollection('work')).sort((a, b) => a.data.order - b.data.order);
+  return entries.map((entry, i) => ({
+    params: { slug: entry.id },
+    props: { entry, next: entries[(i + 1) % entries.length] },
+  }));
+}
+
+const { entry, next } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+---
+
+<Base title={d.title} description={d.summary} type="article">
+  <article class="wrap cs">
+    <nav class="crumbs mono" aria-label="Breadcrumb">
+      <a href="/#projects">← All projects</a>
+    </nav>
+
+    <header class="cs-head">
+      <p class="label">{d.kicker}</p>
+      <h1>{d.title}</h1>
+      <p class="summary">{d.summary}</p>
+    </header>
+
+    <dl class="meta">
+      <div>
+        <dt class="label">Year</dt>
+        <dd>{d.year}</dd>
+      </div>
+      <div>
+        <dt class="label">Role</dt>
+        <dd>{d.role}</dd>
+      </div>
+      <div class="meta-stack">
+        <dt class="label">Stack</dt>
+        <dd>
+          <ul role="list" class="stack">{d.stack.map((s) => <li>{s}</li>)}</ul>
+        </dd>
+      </div>
+      {
+        d.links.length > 0 && (
+          <div>
+            <dt class="label">Links</dt>
+            <dd class="links">
+              {d.links.map((l) => (
+                <a class="arrow" data-ext href={l.href} target="_blank" rel="noopener">
+                  {l.label}
+                </a>
+              ))}
+            </dd>
+          </div>
+        )
+      }
+    </dl>
+
+    {
+      d.metrics.length > 0 && (
+        <dl class="figures">
+          {d.metrics.map((m) => (
+            <div>
+              <dd>{m.value}</dd>
+              <dt class="label">{m.label}</dt>
+            </div>
+          ))}
+        </dl>
+      )
+    }
+
+    <div class="cs-body">
+      <div class="prose">
+        <Content />
+      </div>
+    </div>
+
+    <footer class="next">
+      <p class="label">Next case study</p>
+      <a href={`/work/${next.id}`}>{next.data.title} <span aria-hidden="true">→</span></a>
+    </footer>
+  </article>
+</Base>
+
+<style>
+  .cs {
+    padding-top: clamp(2rem, 5vw, 3.5rem);
+  }
+  .crumbs a {
+    font-size: var(--step--1);
+    text-decoration: none;
+    color: var(--muted);
+  }
+  .crumbs a:hover {
+    color: var(--accent);
+  }
+  .cs-head {
+    margin-top: clamp(2rem, 6vw, 4rem);
+    max-width: 52rem;
+  }
+  h1 {
+    font-size: var(--step-4);
+    font-weight: 380;
+    letter-spacing: -0.025em;
+    margin-top: 0.6rem;
+  }
+  .summary {
+    font-size: var(--step-2);
+    line-height: 1.25;
+    margin-top: 1.25rem;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+  }
+  .meta {
+    margin-top: clamp(2.5rem, 6vw, 4rem);
+    display: grid;
+    grid-template-columns: 8rem 1fr 2fr 1fr;
+    border-top: 1px solid var(--rule-strong);
+    border-bottom: 1px solid var(--rule);
+  }
+  .meta > div {
+    padding: 0.9rem 1.25rem 1.1rem 0;
+    display: grid;
+    gap: 0.35rem;
+    align-content: start;
+  }
+  .meta > div + div {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--rule);
+  }
+  .meta dd {
+    font-size: 1rem;
+  }
+  .links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    margin-top: 3rem;
+    gap: 2rem;
+  }
+  .figures > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .figures dd {
+    font-size: var(--step-4);
+    line-height: 0.95;
+    font-weight: 360;
+    letter-spacing: -0.03em;
+    font-variant-numeric: lining-nums;
+  }
+  .cs-body {
+    display: grid;
+    grid-template-columns: var(--label-col) minmax(0, 1fr);
+    gap: 3rem;
+    margin-top: clamp(3rem, 7vw, 5rem);
+  }
+  .prose {
+    grid-column: 2;
+  }
+  .next {
+    margin-top: 6rem;
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 1rem;
+  }
+  .next a {
+    display: inline-block;
+    margin-top: 0.4rem;
+    font-size: var(--step-3);
+    text-decoration: none;
+    letter-spacing: -0.02em;
+  }
+  .next a:hover {
+    font-style: italic;
+  }
+
+  @media (max-width: 900px) {
+    .meta {
+      grid-template-columns: 1fr 1fr;
+    }
+    .meta > div:nth-child(n + 3) {
+      padding-left: 0;
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+    }
+    .meta-stack {
+      grid-column: 1 / -1;
+    }
+    .cs-body {
+      grid-template-columns: 1fr;
+    }
+    .prose {
+      grid-column: 1;
+    }
+  }
+</style>

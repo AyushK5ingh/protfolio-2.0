@@ -1,0 +1,59 @@
+---
+import { profile } from '../data/site';
+const year = new Date().getFullYear();
+const built = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+---
+
+<footer class="site-footer">
+  <div class="wrap foot">
+    <p class="mono">
+      © {year} {profile.name}
+    </p>
+    <ul role="list" class="mono socials">
+      {
+        profile.socials.map((s) => (
+          <li>
+            <a href={s.href} rel="me noopener" target="_blank">
+              {s.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="mono colophon">
+      Set in Newsreader &amp; IBM Plex Mono. Built with Astro. Last build {built}.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-top: 1px solid var(--rule-strong);
+    margin-top: 6rem;
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+  .foot {
+    display: grid;
+    grid-template-columns: var(--label-col) 1fr auto;
+    gap: 1rem 3rem;
+    padding-block: 1.75rem 2.5rem;
+    align-items: baseline;
+  }
+  .socials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+  }
+  .socials a {
+    text-decoration: none;
+  }
+  .socials a:hover {
+    color: var(--accent);
+  }
+  @media (max-width: 760px) {
+    .foot {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

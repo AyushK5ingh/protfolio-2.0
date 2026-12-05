@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Not found" description="This page doesn't exist.">
+  <section class="wrap nf">
+    <p class="label"><span class="accent">404</span> · Not found</p>
+    <h1>This page didn’t pass its tests.</h1>
+    <p>The link may be old, or the page may have moved during the redesign.</p>
+    <p><a class="arrow" href="/">Back to the home page</a></p>
+  </section>
+</Base>
+
+<style>
+  .nf {
+    padding-top: clamp(4rem, 12vw, 9rem);
+    min-height: 50vh;
+  }
+  h1 {
+    font-size: var(--step-4);
+    font-weight: 380;
+    letter-spacing: -0.025em;
+    margin-block: 1rem 1.5rem;
+    max-width: 14ch;
+  }
+  p + p {
+    margin-top: 1rem;
+  }
+</style>
