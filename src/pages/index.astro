@@ -62,7 +62,7 @@ const fmtDate = (d: string) =>
       <div class="hero-3d" role="img" aria-label="3D model of an open-wheel race car that spins and moves as you scroll"></div>
       <p class="label car-caption">
         <span class="accent">Fig. 1</span> <span class="car-credit">AKS-26, modelled in three.js.</span>
-        <span class="hint">Scroll to drive</span>
+        <span class="hint">Scroll to drive<button class="car-next" type="button" hidden>Next car <kbd>n</kbd></button></span>
       </p>
 
       <aside class="now" aria-labelledby="now-h">
@@ -233,6 +233,29 @@ const fmtDate = (d: string) =>
   .hero-3d:global(.no-webgl),
   .hero-3d:global(.no-webgl) + .car-caption {
     display: none;
+  }
+  .car-next {
+    margin-left: 0.9rem;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: var(--ink);
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 0.15rem 0.5rem;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .car-next:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .car-next[hidden] {
+    display: none;
+  }
+  .hero-3d:global(.is-swapping) :global(canvas) {
+    opacity: 0.35;
   }
   .car-caption {
     grid-column: 1 / -1;

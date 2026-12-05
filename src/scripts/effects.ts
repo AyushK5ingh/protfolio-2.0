@@ -631,6 +631,22 @@ function initSmoothAnchors(signal: AbortSignal) {
 /* ---------------------------------------------------------------------
    16. Hero 3D race car (three.js), lazy-loaded after first paint
    --------------------------------------------------------------------- */
+type ModelSpec = import('./car3d').ModelSpec;
+async function loadModelList(): Promise<ModelSpec[]> {
+  const list = import.meta.env.PUBLIC_CAR_MODELS as string | undefined;
+  const single = import.meta.env.PUBLIC_CAR_MODEL as string | undefined;
+  if (list) {
+    try {
+      const res = await fetch(list, { cache: 'no-cache' });
+      if (res.ok) {
+        const data = (await res.json()) as unknown;
+        if (Array.isArray(data)) return data.filter((m): m is ModelSpec => typeof m?.url === 'string');
+      }
+    } catch {}
+  }
+  return single ? [{ url: single, recolor: true }] : [];
+}
+
 function initHero3D(signal: AbortSignal) {
   const box = $('.hero-3d');
   if (!box) return;
@@ -640,17 +656,31 @@ function initHero3D(signal: AbortSignal) {
     if (signal.aborted) return;
     const { mountCar3D } = await import('./car3d');
     if (signal.aborted) return;
-    // Optional external model, configured per machine in .env.local (see README).
-    const modelUrl = import.meta.env.PUBLIC_CAR_MODEL as string | undefined;
+    // Optional external models, configured per machine in .env.local (see README):
+    // PUBLIC_CAR_MODELS points at a JSON list; PUBLIC_CAR_MODEL at a single .glb.
+    const models = await loadModelList();
+    if (signal.aborted) return;
     const credit = $('.car-credit');
-    const dispose = mountCar3D(box, {
+    const nextBtn = $<HTMLButtonElement>('.car-next');
+    const car = mountCar3D(box, {
       reduce: reduce(),
-      modelUrl,
-      onCredit: (text) => {
-        if (credit) credit.textContent = `Model: ${text}.`; // textContent: metadata comes from the file
+      models,
+      onModel: ({ credit: text, count }) => {
+        // textContent: the credit comes from the model file
+        if (credit) credit.textContent = text ? `Model: ${text}.` : '';
+        if (nextBtn) nextBtn.hidden = count < 2;
       },
     });
-    onCleanup(dispose);
+    nextBtn?.addEventListener('click', () => car.next(), { signal });
+    addEventListener(
+      'keydown',
+      (e) => {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && tag !== 'INPUT' && tag !== 'TEXTAREA') car.next();
+      },
+      { signal },
+    );
+    onCleanup(car.dispose);
   });
 }
 
