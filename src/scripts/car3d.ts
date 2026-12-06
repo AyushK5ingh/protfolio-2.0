@@ -679,6 +679,28 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const camLocal = new Vector3();
   const mirrored = new Vector3();
   const finaleStage = finale?.querySelector<HTMLElement>('.finale-stage') ?? null;
+  // contact block at the end of the page: the car parks beside its headline
+  const reachHead = document.querySelector<HTMLElement>('#reach .reach-head');
+  /** Corner pose in the footer: the widest free space right of the headline or of the line under it. */
+  const cornerPose = (): { pose: Pose; u: number } | null => {
+    if (!reachHead) return null;
+    const r = reachHead.getBoundingClientRect();
+    const u = clamp((innerHeight - r.top) / (innerHeight * 0.55), 0, 1);
+    if (u <= 0) return null;
+    const wrapRight = (reachHead.parentElement ?? reachHead).getBoundingClientRect().right;
+    const rows = [reachHead.querySelector('h2 em'), reachHead.querySelector('.reach-sub')]
+      .filter((e): e is Element => !!e)
+      .map((e) => { const b = e.getBoundingClientRect(); return { free: wrapRight - b.right, mid: b.top + b.height / 2 }; });
+    const best = rows.sort((a, b) => b.free - a.free)[0];
+    if (!best || best.free < 140) return null; // too tight: leave it where it is
+    const W = innerWidth;
+    // three-quarter view reads wider than the car is long: leave a clear gap to the text
+    const size = clamp((best.free * 0.66) / W, 0.13, 0.28);
+    return {
+      u,
+      pose: { x: (wrapRight - size * W * 0.5) / W, y: best.mid / innerHeight, size, yaw: TAU * 5 + heroPose.yaw + TAU, pitch: 0.3, kerb: 0 },
+    };
+  };
   // which way each anchor "faces" (car-local), used to fade lines to parts turned away from you
   const facing: Record<string, Vector3> = {
     nose: new Vector3(1, 0.2, 0),
@@ -790,6 +812,12 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     if (isFixed() && finaleStage) {
       const top = finaleStage.getBoundingClientRect().top;
       if (top < 0) target.y += top / innerHeight;
+    }
+    // …then, as the contact block arrives, ease into the space beside its headline and ride along
+    const corner = isFixed() ? cornerPose() : null;
+    if (corner) {
+      const e = corner.u * corner.u * (3 - 2 * corner.u);
+      (Object.keys(target) as (keyof Pose)[]).forEach((k) => (target[k] = lerp(target[k], corner.pose[k], e)));
     }
     if (awaitingModel || (!dirty && parked && speed < 0.02 && poseDelta(target) < 1e-4)) {
       // nothing on screen would change: skip all GPU work this frame
