@@ -1070,6 +1070,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       yawG.add(built.root);
       modelRoot = built.root;
       modelIndex = index;
+      try { localStorage.setItem('car:last', String(index)); } catch {} // next visit continues the sequence
       renderer.toneMappingExposure = models[index].exposure ?? 1;
       activeWheels = built.wheels.length ? built.wheels : wheels;
       container.dataset.wheels = String(built.wheels.length); // handy when tuning a new model
@@ -1088,11 +1089,10 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     }
   };
 
+  // "Next car" goes through the list in order (models.json order) and wraps around
   const next = () => {
     if (models.length < 2) return;
-    let i = modelIndex;
-    while (i === modelIndex) i = Math.floor(Math.random() * models.length);
-    void showModel(i);
+    void showModel((modelIndex + 1) % models.length);
   };
 
   resize();

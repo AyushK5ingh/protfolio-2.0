@@ -657,7 +657,7 @@ async function loadModelList(): Promise<ModelSpec[]> {
 }
 
 /* Which model to show first. Data-saver / 2G: none (built-in car, zero download).
-   Phones and tablets: the smallest file. Desktop: random, avoiding last visit's car. */
+   Phones and tablets: the smallest file. Desktop: the next car in order after the one seen last. */
 function pickModel(models: ModelSpec[]): number {
   if (!models.length) return -1;
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
@@ -669,10 +669,8 @@ function pickModel(models: ModelSpec[]): number {
     const size = (m: ModelSpec) => m.mobileBytes ?? m.bytes ?? Infinity;
     pick = models.reduce((best, m, i) => (size(m) < size(models[best]) ? i : best), 0);
   } else {
-    pick = Math.floor(Math.random() * models.length);
-    if (models.length > 1 && pick === last) pick = (pick + 1) % models.length;
+    pick = last >= 0 && last < models.length ? (last + 1) % models.length : 0;
   }
-  try { localStorage.setItem('car:last', String(pick)); } catch {}
   return pick;
 }
 

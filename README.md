@@ -26,8 +26,8 @@ npm run car:add -- path/to/model.gltf --name f40 --recolor  # repaints "paint/bo
 ```
 
 Each run optimises the file into a desktop version and a lighter `.mobile.glb` (512 px textures) used on phones, (meshopt + 1024px WebP, ~30 MB → ~3 MB), writes it to `public/local/`, adds it to
-`public/local/models.json` and points `.env.local` at that list. Rebuild to see it. One model is picked at random per
-visit; the "Next car" button or the `n` key swaps live.
+`public/local/models.json` and points `.env.local` at that list. Rebuild to see it. Cars appear in the order of `models.json`:
+each visit opens on the car after the one seen last, and the "Next car" button or the `n` key steps to the next one.
 
 Per-model tweaks can also be edited by hand in `public/local/models.json`: `"exposure": 1.15` brightens a dark car, `"paint": "#16171a"` sets a fixed body colour, `"credit"` overrides the caption.
 On load, mis-converted materials are cleaned up automatically (non-metal parts marked metallic, dimmed paint), so most models need no tweaks.
