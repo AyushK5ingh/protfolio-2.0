@@ -19,6 +19,7 @@ import {
   BackSide,
   Box3,
   BoxGeometry,
+  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
@@ -80,6 +81,12 @@ export type ModelSpec = {
   exposure?: number;
   /** fixed body colour (e.g. "#16171a") for models whose paint did not survive export */
   paint?: string;
+  /**
+   * Put the shared driver helmet in the seat. Position as fractions of the car's bounding box:
+   * x along the length (-0.5 rear … 0.5 nose, from the centre), y up (0 ground … 1 top),
+   * z across (-0.5 … 0.5). scale multiplies the default helmet size; yaw in degrees.
+   */
+  driver?: { x?: number; y?: number; z?: number; scale?: number; yaw?: number };
 };
 type Opts = {
   reduce: boolean;
@@ -91,17 +98,21 @@ type Opts = {
   onProgress?: (fraction: number) => void;
   /** called once the first car (model or built-in fallback) is on screen */
   onReady?: () => void;
+  /** .glb of the driver helmet, used by models with a `driver` setting */
+  helmetUrl?: string;
 };
 export type CarHandle = { dispose: () => void; next: () => void };
 type Pose = { x: number; y: number; size: number; yaw: number; pitch: number; kerb: number };
 
-const CAR_LENGTH = 5.4; // world units, used to size the car on screen
+const CAR_LENGTH = 5.4;
+/** turns the helmet model so its visor faces the car's nose (+x); depends on the helmet file */
+const HELMET_YAW = 0; // world units, used to size the car on screen
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export function mountCar3D(container: HTMLElement, { reduce, models = [], onModel, initial, onProgress, onReady }: Opts): CarHandle {
+export function mountCar3D(container: HTMLElement, { reduce, models = [], onModel, initial, onProgress, onReady, helmetUrl }: Opts): CarHandle {
   let disposed = false;
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
@@ -857,7 +868,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const disposeTree = (root: Object3D) =>
     root.traverse((o) => {
       const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh || mesh.userData.shared) return;
       mesh.geometry.dispose();
       (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
         Object.values(m).forEach((v) => (v as { isTexture?: boolean })?.isTexture && (v as { dispose: () => void }).dispose());
@@ -873,6 +884,36 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const title = (extras.title || '').split('|')[0].trim();
     return [title, extras.author ? 'by ' + strip(extras.author) : '', lic].filter(Boolean).join(' · ');
   };
+
+  /* Shared driver helmet: loaded once, centred and scaled to unit size; cars place clones of it. */
+  let helmetSrc: Promise<Object3D | null> | null = null;
+  const loadHelmet = () =>
+    (helmetSrc ??= (async () => {
+      if (!helmetUrl) return null;
+      try {
+        const l = new GLTFLoader();
+        l.setMeshoptDecoder(MeshoptDecoder);
+        const g = await l.loadAsync(helmetUrl);
+        const inner = g.scene;
+        inner.traverse((o) => {
+          const m = o as Mesh;
+          if (!m.isMesh) return;
+          m.userData.shared = true; // geometry/material shared by every car's clone
+          m.castShadow = true;
+        });
+        inner.updateMatrixWorld(true);
+        const bx = new Box3().setFromObject(inner);
+        inner.position.sub(bx.getCenter(new Vector3()));
+        const wrap = new Group();
+        wrap.add(inner);
+        const sz = bx.getSize(new Vector3());
+        wrap.scale.setScalar(1 / Math.max(sz.x, sz.y, sz.z));
+        return wrap;
+      } catch (err) {
+        console.warn('[car3d] helmet failed to load:', err);
+        return null;
+      }
+    })());
 
   /* Procedural hexagonal grille texture, for grilles whose pattern was a Blender shader (lost in export). */
   let hexTex: CanvasTexture | null = null;
@@ -1115,6 +1156,72 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     });
 
     await yieldToMain();
+    // Some models keep several wheels in ONE mesh (all four tyres, or both wheels of an axle). Such a
+    // mesh can't spin as one wheel, so split its triangles by corner (front/rear × left/right) into
+    // separate meshes that share the original vertex buffers.
+    const carBox = new Box3();
+    gltf.scene.traverse((o) => { if ((o as Mesh).isMesh && o.visible) carBox.expandByObject(o); });
+    const carMid = root.worldToLocal(carBox.getCenter(new Vector3()));
+    const carSize = carBox.getSize(new Vector3());
+    const splitAcrossCorners = (mesh: Mesh): Mesh[] => {
+      const mb = new Box3().setFromObject(mesh).getSize(new Vector3());
+      const multi = mb.x > carSize.x * 0.35 || mb.z > carSize.z * 0.5;
+      const geo = mesh.geometry as BufferGeometry;
+      const pos = geo.attributes.position;
+      if (!multi || !pos || !mesh.parent) return [mesh];
+      mesh.updateWorldMatrix(true, false);
+      const toRoot = root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+      const v = new Vector3();
+      const keyOf = new Uint8Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(toRoot);
+        keyOf[i] = (v.x > carMid.x ? 0 : 2) + (v.z > carMid.z ? 0 : 1);
+      }
+      const idx = geo.index ? geo.index.array : null;
+      const triCount = idx ? idx.length / 3 : pos.count / 3;
+      const buckets: number[][] = [[], [], [], []];
+      for (let t = 0; t < triCount; t++) {
+        const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+        buckets[keyOf[a]].push(a, b, c);
+      }
+      const used = buckets.filter((bk) => bk.length);
+      if (used.length <= 1) return [mesh];
+      const out: Mesh[] = [];
+      for (const bk of used) {
+        // compact copy: only the vertices this corner uses (so bounds and pivot are this wheel's own)
+        const usedV = Array.from(new Set(bk));
+        const remap = new Map<number, number>();
+        usedV.forEach((vi, i) => remap.set(vi, i));
+        const g = new BufferGeometry();
+        const getters = ['getX', 'getY', 'getZ', 'getW'] as const;
+        const setters = ['setX', 'setY', 'setZ', 'setW'] as const;
+        for (const [name, attr] of Object.entries(geo.attributes)) {
+          const A = attr as BufferAttribute;
+          const src = (A as unknown as { array?: ArrayLike<number>; data?: { array: ArrayLike<number> } });
+          const Ctor = ((src.array ?? src.data?.array) as unknown as { constructor: new (n: number) => ArrayLike<number> }).constructor;
+          const na = new BufferAttribute(new Ctor(usedV.length * A.itemSize) as unknown as Float32Array, A.itemSize, A.normalized);
+          for (let i = 0; i < usedV.length; i++) {
+            for (let c = 0; c < A.itemSize; c++) na[setters[c]](i, A[getters[c]](usedV[i]));
+          }
+          g.setAttribute(name, na);
+        }
+        g.setIndex(bk.map((vi) => remap.get(vi)!));
+        g.computeBoundingBox();
+        g.computeBoundingSphere();
+        const m = new Mesh(g, mesh.material);
+        m.name = mesh.name;
+        m.position.copy(mesh.position);
+        m.quaternion.copy(mesh.quaternion);
+        m.scale.copy(mesh.scale);
+        m.castShadow = mesh.castShadow;
+        m.receiveShadow = mesh.receiveShadow;
+        mesh.parent.add(m);
+        out.push(m);
+      }
+      mesh.parent.remove(mesh);
+      return out;
+    };
+
     // Wheels. Strategy 1: hub nodes named Tire*/Wheel* (non-mesh) own their parts.
     // Strategy 2: cluster wheel-ish meshes into four corners around the car.
     const fixedRe = /brake(?!.?disc)|caliper|brembo|steering|suspension/i;
@@ -1138,10 +1245,14 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     } else {
       const corners = new Map<string, Part[]>();
       const carWidth = new Box3().setFromObject(root).getSize(new Vector3()).z;
+      // collect first (the tree is modified when meshes get split), then split multi-corner meshes
+      const cands: Mesh[] = [];
       gltf.scene.traverse((o) => {
         const mesh = o as Mesh;
-        if (!mesh.isMesh || !mesh.visible) return;
-        if (!isWheelPart(mesh)) return;
+        if (mesh.isMesh && mesh.visible && isWheelPart(mesh)) cands.push(mesh);
+      });
+      const pieces = cands.flatMap(splitAcrossCorners);
+      pieces.forEach((mesh) => {
         const label = nearNames(mesh).join(' ') + ' ' + matNames(mesh);
         const mb = new Box3().setFromObject(mesh);
         const p = root.worldToLocal(mb.getCenter(new Vector3()));
@@ -1182,7 +1293,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         const low = c.y - car.min.y < C.y * 0.42;
         if (round && wheelSized && low) found.push({ mesh, fixed: false, tyre: true });
       });
-      if (found.length) groups.push(found);
+      const split = found.flatMap((pt) => splitAcrossCorners(pt.mesh).map((mesh) => ({ mesh, fixed: false, tyre: true })));
+      if (split.length) groups.push(split);
     }
 
     // Merge per corner: some models split a wheel into many pieces (tread, sidewall, rim cover,
@@ -1238,6 +1350,25 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       spinning.forEach((p) => spin.attach(p.mesh));
       parts.filter((p) => p.fixed).forEach((p) => steer.attach(p.mesh));
       newWheels.push({ steer, spin, front: steer.position.x > 0 });
+    }
+
+    // Driver: a clone of the shared helmet, sized ~5% of the car's length, in the seat.
+    if (spec.driver) {
+      const helmet = await loadHelmet();
+      if (helmet && !disposed) {
+        root.updateMatrixWorld(true);
+        const vb = new Box3();
+        orient.traverse((o) => { if ((o as Mesh).isMesh && o.visible) vb.expandByObject(o); });
+        const size = vb.getSize(new Vector3());
+        const mid = vb.getCenter(new Vector3());
+        const d = spec.driver;
+        const at = new Vector3(mid.x + (d.x ?? -0.06) * size.x, vb.min.y + (d.y ?? 0.7) * size.y, mid.z + (d.z ?? 0) * size.z);
+        const h = helmet.clone(true);
+        h.position.copy(root.worldToLocal(at));
+        h.scale.multiplyScalar(((d.scale ?? 1) * size.x * 0.05) / root.scale.x);
+        h.rotation.y = HELMET_YAW + ((d.yaw ?? 0) * Math.PI) / 180;
+        root.add(h);
+      }
     }
 
     await yieldToMain();
