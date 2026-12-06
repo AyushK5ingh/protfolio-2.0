@@ -36,7 +36,7 @@ import {
   MeshStandardMaterial,
   NeutralToneMapping,
   Object3D,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
@@ -99,7 +99,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   renderer.toneMappingExposure = 1;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
@@ -623,6 +623,24 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const markReady = () => container.classList.add('is-ready');
   const centerOf = (o: Object3D) => new Box3().setFromObject(o).getCenter(new Vector3());
   const matNames = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => m.name).join(' ');
+  const GENERIC = /^(object|mesh|node|group|primitive)?[\s_.\-\d]*$/i;
+  const WRAPPER = /sketchfab|gltf_scene|^root$|^scene$|rootnode/i;
+  /** names of the mesh and up to 3 meaningful ancestors (skips generic and wrapper names) */
+  const nearNames = (o: Object3D) => {
+    const names: string[] = [];
+    for (let p: Object3D | null = o; p && names.length < 3; p = p.parent) {
+      if (WRAPPER.test(p.name)) break;
+      if (p.name && !GENERIC.test(p.name)) names.push(p.name);
+    }
+    return names;
+  };
+  /** is this mesh part of a wheel? Trust part names; use material names only when parts are unnamed. */
+  const isWheelPart = (mesh: Mesh) => {
+    const near = nearNames(mesh).join(' ');
+    if (/steering/i.test(near)) return false;
+    if (near) return /tire|tyre|wheel|rim/i.test(near);
+    return /tire|tyre|wheel|rim/i.test(matNames(mesh));
+  };
   const pathNames = (o: Object3D) => {
     const names: string[] = [];
     for (let p: Object3D | null = o; p; p = p.parent) names.push(p.name);
@@ -668,8 +686,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     // Orientation: nose to +x. Prefer headlights → rear lights; otherwise put the
     // longest horizontal axis along x. spec.yaw corrects anything left over.
     const head = find(/head ?light/i), tail = find(/(rear|tail) ?light/i);
-    if (head && tail) {
-      const f = centerOf(head).sub(centerOf(tail));
+    const frontW = find(/front.?(wheel|tire|tyre)|(wheel|tire|tyre).?(lf|rf|fl|fr)(_|$|\d)/i);
+    const rearW = find(/(back|rear).?(wheel|tire|tyre)|(wheel|tire|tyre).?(lr|rr|rl|bl|br)(_|$|\d)/i);
+    const pair = head && tail ? [head, tail] : frontW && rearW ? [frontW, rearW] : null;
+    if (pair) {
+      const f = centerOf(pair[0]).sub(centerOf(pair[1]));
       orient.rotation.y = Math.atan2(f.z, f.x);
     } else {
       const sz = new Box3().setFromObject(gltf.scene).getSize(new Vector3());
@@ -687,13 +708,14 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     root.updateMatrixWorld(true);
 
     // Materials: keep the livery, optionally recolour paint, hide badges/decals, cast shadows.
-    const hideRe = new RegExp(['logo', 'badge', 'emblem', spec.hide].filter(Boolean).join('|'), 'i');
+    // pathNames includes the scene root names, so keep the defaults specific
+    const hideRe = new RegExp(['\\blogos?\\b', 'badge', 'emblem', spec.hide].filter(Boolean).join('|'), 'i');
     const paints: MeshStandardMaterial[] = [];
     gltf.scene.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
-      if (hideRe.test(matNames(mesh)) || hideRe.test(mesh.name)) mesh.visible = false;
+      if (hideRe.test(matNames(mesh)) || hideRe.test(pathNames(mesh))) mesh.visible = false;
       if (spec.recolor) {
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
           const sm = m as MeshStandardMaterial;
@@ -710,7 +732,6 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
 
     // Wheels. Strategy 1: hub nodes named Tire*/Wheel* (non-mesh) own their parts.
     // Strategy 2: cluster wheel-ish meshes into four corners around the car.
-    const wheelRe = /tire|tyre|wheel|rim/i;
     const fixedRe = /brake(?!.?disc)|caliper|brembo|steering|suspension/i;
     type Part = { mesh: Mesh; fixed: boolean; tyre: boolean };
     const groups: Part[][] = [];
@@ -723,7 +744,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         const parts: Part[] = [];
         hub.traverse((o) => {
           const mesh = o as Mesh;
-          if (!mesh.isMesh) return;
+          if (!mesh.isMesh || !mesh.visible) return;
           const n = matNames(mesh);
           parts.push({ mesh, fixed: /^(brake|brembo)$/i.test(n) || /caliper/i.test(n), tyre: /tire|tyre/i.test(n) });
         });
@@ -731,13 +752,25 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       }
     } else {
       const corners = new Map<string, Part[]>();
+      const carWidth = new Box3().setFromObject(root).getSize(new Vector3()).z;
       gltf.scene.traverse((o) => {
         const mesh = o as Mesh;
-        if (!mesh.isMesh) return;
-        const label = pathNames(mesh) + ' ' + matNames(mesh);
-        if (!wheelRe.test(label) || /steering/i.test(label)) return;
-        const p = root.worldToLocal(centerOf(mesh));
-        if (Math.abs(p.z) < 0.25) return; // centre-line parts are not wheels
+        if (!mesh.isMesh || !mesh.visible) return;
+        if (!isWheelPart(mesh)) return;
+        const label = nearNames(mesh).join(' ') + ' ' + matNames(mesh);
+        const mb = new Box3().setFromObject(mesh);
+        const p = root.worldToLocal(mb.getCenter(new Vector3()));
+        const span = mb.getSize(new Vector3()).z; // world units, same as carWidth
+        const widthLocal = carWidth / Math.max(root.scale.x, 1e-6);
+        if (Math.abs(p.z) < widthLocal * 0.15) {
+          // a single mesh holding both wheels of an axle spins as one unit
+          if (span > carWidth * 0.5 && !fixedRe.test(label)) {
+            const k = p.x > 0 ? 'FA' : 'RA';
+            if (!corners.has(k)) corners.set(k, []);
+            corners.get(k)!.push({ mesh, fixed: false, tyre: true });
+          }
+          return; // other centre-line parts are not wheels
+        }
         const k = (p.x > 0 ? 'F' : 'R') + (p.z > 0 ? 'L' : 'R');
         if (!corners.has(k)) corners.set(k, []);
         corners.get(k)!.push({ mesh, fixed: fixedRe.test(label), tyre: /tire|tyre|rubber/i.test(label) });
@@ -748,7 +781,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     for (const parts of groups) {
       const spinning = parts.filter((p) => !p.fixed);
       if (!spinning.length) continue;
-      const ref = parts.find((p) => p.tyre)?.mesh ?? spinning[0].mesh;
+      const named = (p: Part) => /tire|tyre|wheel/i.test(nearNames(p.mesh).join(' '));
+      const ref = (parts.find((p) => p.tyre && named(p)) ?? parts.find((p) => p.tyre) ?? spinning[0]).mesh;
       const steer = new Group();
       steer.position.copy(root.worldToLocal(centerOf(ref)));
       root.add(steer);

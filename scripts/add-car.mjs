@@ -2,7 +2,7 @@
 /**
  * Add a car model to the local rotation.
  *
- *   npm run car:add -- <path/to/model.glb> [--name mp45] [--recolor] [--yaw 180] [--hide "sponsor|decal"]
+ *   npm run car:add -- <path/to/model.glb> [--name mp45] [--recolor] [--yaw 180] [--hide "sponsor|decal"] [--no-simplify]
  *
  * Optimises the .glb (meshopt geometry, 1024px WebP textures, light simplification),
  * writes it to public/local/<name>.glb, adds it to public/local/models.json and makes
@@ -58,7 +58,7 @@ const res = spawnSync(
     '--join', 'false',
     '--instance', 'false',
     '--palette', 'false',
-    '--simplify', 'true',
+    '--simplify', args.includes('--no-simplify') ? 'false' : 'true',
     '--simplify-ratio', '0.35',
     '--simplify-error', '0.0006',
   ],
