@@ -1,0 +1,223 @@
+---
+// End-of-page "spec sheet": the 3D car (fixed canvas, driven by car3d.ts) takes centre
+// stage while this section is pinned; car3d draws the leader lines into .finale-lines.
+import { profile, specSheet } from '../data/site';
+const left = specSheet.filter((s) => s.side === 'left');
+const right = specSheet.filter((s) => s.side === 'right');
+---
+
+<section id="spec" class="finale" aria-labelledby="spec-h">
+  <div class="finale-stage">
+    <svg class="finale-lines" aria-hidden="true"></svg>
+
+    <header class="finale-head">
+      <p class="label"><span class="num">§06</span> <span data-scramble>Spec sheet</span></p>
+      <h2 id="spec-h">AKS-26. <em>Built to ship.</em></h2>
+      <p class="finale-model label"><span class="car-credit-mirror">Driver: {profile.name} · {profile.location}</span></p>
+    </header>
+
+    <ul role="list" class="callouts callouts-left">
+      {
+        left.map((c) => (
+          <li class="callout" data-anchor={c.anchor}>
+            <span class="label">{c.label}</span>
+            <span class="val">{c.value}</span>
+          </li>
+        ))
+      }
+    </ul>
+    <ul role="list" class="callouts callouts-right">
+      {
+        right.map((c) => (
+          <li class="callout" data-anchor={c.anchor}>
+            <span class="label">{c.label}</span>
+            <span class="val">{c.value}</span>
+          </li>
+        ))
+      }
+    </ul>
+
+    <footer class="finale-foot">
+      <a class="btn-race" href={`mailto:${profile.email}`} data-magnetic="0.25">Book a test drive <span aria-hidden="true">→</span></a>
+      <span class="label finale-hint">Keep scrolling to turn the car</span>
+    </footer>
+  </div>
+</section>
+
+<style>
+  .finale {
+    position: relative;
+    z-index: 1;
+    margin-top: clamp(4rem, 9vw, 7rem);
+  }
+  .finale-stage {
+    position: relative;
+    padding: 3rem var(--gutter);
+    max-width: var(--max);
+    margin-inline: auto;
+  }
+  .finale-lines {
+    display: none;
+  }
+  .finale-head .num {
+    color: var(--accent);
+    margin-right: 0.4em;
+  }
+  .finale-head h2 {
+    font-size: var(--step-4);
+    font-weight: 380;
+    letter-spacing: -0.025em;
+    margin-top: 0.6rem;
+  }
+  .finale-head em {
+    color: var(--accent);
+  }
+  .finale-model {
+    margin-top: 0.8rem;
+  }
+  .callouts {
+    list-style: none;
+    padding: 0;
+    margin: 2rem 0 0;
+    display: grid;
+    gap: 1rem;
+  }
+  .callout {
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 0.6rem;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .callout .label {
+    color: var(--accent);
+  }
+  .callout .val {
+    font-size: var(--step-1);
+    line-height: 1.3;
+  }
+  .finale-foot {
+    margin-top: 2.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+  .btn-race {
+    font-family: var(--mono);
+    font-size: var(--step--1);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--accent-ink);
+    background: var(--sunset);
+    background-color: var(--accent);
+    padding: 0.9rem 1.3rem;
+    border-radius: 2px;
+  }
+  .btn-race:hover {
+    color: var(--accent-ink);
+    filter: brightness(1.08);
+  }
+  .finale-hint {
+    display: none;
+  }
+
+  /* Desktop with motion: pin the stage full-screen, car in the middle, callouts around it. */
+  @media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+    .finale {
+      height: 260vh;
+    }
+    .finale-stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      max-width: none;
+      padding: 0;
+      overflow: hidden;
+    }
+    .finale-lines {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .finale-lines :global(path) {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 1;
+      opacity: 0.55;
+    }
+    .finale-lines :global(circle) {
+      fill: var(--paper);
+      stroke: var(--accent);
+      stroke-width: 2;
+    }
+    .finale-lines :global(circle.pulse) {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1;
+      opacity: 0.6;
+      animation: ping 1.8s var(--ease) infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .finale-head {
+      position: absolute;
+      top: 5.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      width: min(48rem, 90vw);
+    }
+    .finale-head h2 {
+      font-size: clamp(2.4rem, 1.2rem + 3.4vw, 4.6rem);
+    }
+    .callouts {
+      position: absolute;
+      top: 30vh;
+      width: min(15.5rem, 17vw);
+      margin: 0;
+      gap: 9vh;
+    }
+    .callouts-left {
+      left: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter)));
+    }
+    .callouts-right {
+      right: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter)));
+      text-align: right;
+    }
+    .callout {
+      padding: 0.6rem 0 0.4rem;
+      /* a soft halo keeps text legible where the car passes behind it, without boxes */
+      text-shadow:
+        0 0 14px var(--paper),
+        0 0 6px var(--paper),
+        0 0 2px var(--paper);
+    }
+    .finale-foot {
+      position: absolute;
+      bottom: 3.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      margin: 0;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+    .finale-hint {
+      display: inline;
+    }
+  }
+  @keyframes ping {
+    from {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    to {
+      transform: scale(3.2);
+      opacity: 0;
+    }
+  }
+</style>

@@ -4,6 +4,7 @@ import Section from '../components/Section.astro';
 import Ledger from '../components/Ledger.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 import Contact from '../components/Contact.astro';
+import Finale from '../components/Finale.astro';
 import { profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
@@ -145,6 +146,8 @@ const fmtDate = (d: string) =>
   </Section>
 
   <Contact />
+
+  <Finale />
 </Base>
 
 <style>

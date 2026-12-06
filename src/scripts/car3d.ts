@@ -469,10 +469,20 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     if (projects != null && oss != null) push((projects + oss) / 2, { size: m.size * 1.5, yaw: heroPose.yaw + TAU * 2, pitch: 0.22, x: m.x - 0.02, y: 0.5 });
     push(oss != null ? oss - vh * 0.2 : null, { size: m.size, yaw: heroPose.yaw + TAU * 2.5, pitch: 0.55, x: m.x, y: 0.6 });
     push(about != null ? about - vh * 0.2 : null, { size: m.size * 1.35, yaw: heroPose.yaw + TAU * 3, pitch: 0.3, x: m.x - 0.01, y: 0.5 });
-    // finale: park in Contact's empty margin, nose pointing right, kerbs back...
+    // park in Contact's empty margin, nose pointing right, kerbs back
     push(contact != null ? contact - vh * 0.45 : null, { x: m.x, y: 0.6, size: m.size * 1.35, yaw: TAU * 4, pitch: 0.26, kerb: 1 });
-    // ...then drive off into the distance at the very bottom
-    push(max, { x: 0.93, y: 0.95, size: 0.09, yaw: TAU * 4 + 0.15, pitch: 0.2, kerb: 0.6 });
+    // finale: the spec sheet pins full-screen; the car takes centre stage and does a slow
+    // showroom turn across the pinned scroll distance
+    const spec = sec('spec');
+    if (spec != null) {
+      const specEnd = spec + (document.getElementById('spec')?.offsetHeight ?? vh * 2.6) - vh;
+      push(spec - vh * 0.1, { x: 0.5, y: 0.56, size: 0.5, yaw: TAU * 4 + 0.6, pitch: 0.24, kerb: 0 });
+      push(spec + vh * 0.25, { x: 0.5, y: 0.57, size: 0.52, yaw: TAU * 4 + 1.4, pitch: 0.26, kerb: 0 });
+      push(specEnd, { x: 0.5, y: 0.57, size: 0.52, yaw: TAU * 5 + 0.6, pitch: 0.32, kerb: 0 });
+      push(max, { x: 0.5, y: 0.6, size: 0.48, yaw: TAU * 5 + 0.9, pitch: 0.34, kerb: 0 });
+    } else {
+      push(max, { x: 0.93, y: 0.95, size: 0.09, yaw: TAU * 4 + 0.15, pitch: 0.2, kerb: 0.6 });
+    }
     keys = k;
   };
 
@@ -568,6 +578,92 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     }
   };
 
+  /* Spec-sheet anchors: points on the current car (in yawG space) that the finale's
+     leader lines point at. Recomputed whenever the car changes. */
+  const anchors: Record<string, Vector3> = {};
+  const computeAnchors = (obj: Object3D) => {
+    // Measure in the car's own frame: put the stage in a neutral pose (a world-space box
+    // around a yawed/tilted car is much bigger than the car), then restore it.
+    const saved = { p: stage.position.clone(), s: stage.scale.clone(), tx: tilt.rotation.x, yy: yawG.rotation.y };
+    stage.position.set(0, 0, 0);
+    stage.scale.setScalar(1);
+    tilt.rotation.x = 0;
+    yawG.rotation.y = 0;
+    stage.updateMatrixWorld(true);
+    const b = new Box3();
+    obj.traverse((o) => { if ((o as Mesh).isMesh && o.visible) b.expandByObject(o, true); });
+    const L = b.max.x - b.min.x, H = b.max.y - b.min.y, W = b.max.z - b.min.z;
+    const cx = (b.max.x + b.min.x) / 2;
+    anchors.nose = new Vector3(b.max.x - L * 0.04, b.min.y + H * 0.22, 0);
+    anchors.cockpit = new Vector3(cx + L * 0.02, b.min.y + H * 0.9, 0);
+    anchors.rear = new Vector3(b.min.x + L * 0.05, b.min.y + H * 0.75, 0);
+    anchors.side = new Vector3(cx - L * 0.08, b.min.y + H * 0.45, b.max.z - W * 0.08);
+    const tmp = new Vector3();
+    const wheelPos = (front: boolean) => {
+      const w = activeWheels.filter((x) => x.front === front).sort((a, c) => yawG.worldToLocal(c.steer.getWorldPosition(tmp)).z - yawG.worldToLocal(a.steer.getWorldPosition(tmp)).z)[0];
+      return w ? yawG.worldToLocal(w.steer.getWorldPosition(new Vector3())) : null;
+    };
+    anchors.frontWheel = wheelPos(true) ?? new Vector3(b.max.x - L * 0.22, b.min.y + H * 0.3, b.max.z - W * 0.1);
+    anchors.rearWheel = wheelPos(false) ?? new Vector3(b.min.x + L * 0.2, b.min.y + H * 0.3, b.max.z - W * 0.1);
+    // nudge wheel anchors to the outer sidewall so the dot sits on the tyre
+    anchors.frontWheel.z = Math.max(anchors.frontWheel.z, b.max.z - W * 0.05);
+    anchors.rearWheel.z = Math.max(anchors.rearWheel.z, b.max.z - W * 0.05);
+    stage.position.copy(saved.p);
+    stage.scale.copy(saved.s);
+    tilt.rotation.x = saved.tx;
+    yawG.rotation.y = saved.yy;
+    stage.updateMatrixWorld(true);
+  };
+
+  const finale = document.querySelector<HTMLElement>('.finale');
+  const lineSvg = finale?.querySelector<SVGSVGElement>('.finale-lines') ?? null;
+  const callouts = finale ? Array.from(finale.querySelectorAll<HTMLElement>('.callout[data-anchor]')) : [];
+  const NS = 'http://www.w3.org/2000/svg';
+  const lineEls = callouts.map(() => {
+    const path = document.createElementNS(NS, 'path');
+    const pulse = document.createElementNS(NS, 'circle');
+    const dot = document.createElementNS(NS, 'circle');
+    pulse.setAttribute('r', '4');
+    pulse.setAttribute('class', 'pulse');
+    dot.setAttribute('r', '4');
+    lineSvg?.append(path, pulse, dot);
+    return { path, pulse, dot };
+  });
+  const proj = new Vector3();
+  const drawLines = () => {
+    if (!finale || !lineSvg || !callouts.length) return;
+    const fr = finale.getBoundingClientRect();
+    const on = isFixed() && fr.top < innerHeight && fr.bottom > 0;
+    lineSvg.style.visibility = on ? 'visible' : 'hidden';
+    if (!on) return;
+    const sr = lineSvg.getBoundingClientRect();
+    callouts.forEach((c, i) => {
+      const a = anchors[c.dataset.anchor || ''];
+      const el = lineEls[i];
+      const shown = c.classList.contains('is-in') || !c.hasAttribute('data-reveal');
+      if (!a || !shown) {
+        el.path.setAttribute('d', '');
+        el.dot.setAttribute('r', '0');
+        el.pulse.setAttribute('r', '0');
+        return;
+      }
+      proj.copy(a).applyMatrix4(yawG.matrixWorld).project(camera);
+      const px = (proj.x * 0.5 + 0.5) * innerWidth - sr.left;
+      const py = (-proj.y * 0.5 + 0.5) * innerHeight - sr.top;
+      const r = c.getBoundingClientRect();
+      const leftSide = r.left + r.width / 2 < innerWidth / 2;
+      const sx = (leftSide ? r.right + 10 : r.left - 10) - sr.left;
+      const sy = r.top + 14 - sr.top;
+      const ex = sx + (leftSide ? 36 : -36);
+      el.path.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)} H${ex.toFixed(1)} L${px.toFixed(1)} ${py.toFixed(1)}`);
+      for (const d of [el.dot, el.pulse]) {
+        d.setAttribute('cx', px.toFixed(1));
+        d.setAttribute('cy', py.toFixed(1));
+        d.setAttribute('r', '4');
+      }
+    });
+  };
+
   let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0;
   let raf = 0, last = -1, running = false, visible = true;
   const loop = (now: number) => {
@@ -590,6 +686,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     kerbTex.offset.x = kerbOffset;
     car.position.y = Math.sin(clock * 38) * 0.004 * Math.min(speed, 8); // engine shimmy
     render();
+    drawLines();
     adapt(dt);
     raf = requestAnimationFrame(loop);
   };
@@ -614,6 +711,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const onMQ = () => { stop(); resize(); start(); };
   desktopMQ.addEventListener('change', onMQ);
   if (document.fonts?.ready) document.fonts.ready.then(() => buildKeys());
+  addEventListener('load', buildKeys, { once: true });
 
   /* ---------------------------------------------------------------
      Optional external models (.glb). The hand-built car above stays as
@@ -853,6 +951,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       modelIndex = index;
       renderer.toneMappingExposure = models[index].exposure ?? 1;
       activeWheels = built.wheels.length ? built.wheels : wheels;
+      computeAnchors(built.root);
       readTheme();
       onModel?.({ credit: built.credit, index, count: models.length });
     } catch (err) {
@@ -874,6 +973,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   resize();
   readTheme();
   applyPose(isFixed() ? poseAt(scrollY) : mobilePose(), 1);
+  computeAnchors(car);
   render();
   if (models.length) {
     // random per visit, avoiding the one shown last time
@@ -891,6 +991,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
 
   const dispose = () => {
     disposed = true;
+    lineEls.forEach((l) => { l.path.remove(); l.pulse.remove(); l.dot.remove(); });
     if (modelRoot) disposeTree(modelRoot);
     stop();
     io.disconnect();

@@ -189,6 +189,9 @@ const REVEAL_SELECTORS = [
   '.resume',
   '.ticker',
   '.nf > *',
+  '.callout',
+  '.finale-head > *',
+  '.finale-foot > *',
 ];
 
 function initReveal() {
@@ -668,6 +671,9 @@ function initHero3D(signal: AbortSignal) {
       onModel: ({ credit: text, count }) => {
         // textContent: the credit comes from the model file
         if (credit) credit.textContent = text ? `Model: ${text}.` : '';
+        const chassis = $('.car-credit-mirror');
+        const name = text.split(' · ')[0];
+        if (chassis && name) chassis.textContent = `Chassis: ${name} · Driver: Ayush Kumar Singh`;
         if (nextBtn) nextBtn.hidden = count < 2;
       },
     });
