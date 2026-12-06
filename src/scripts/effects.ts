@@ -796,8 +796,82 @@ function initGate(gate: HTMLElement, signal: AbortSignal) {
   requestAnimationFrame(() => gate.querySelector<HTMLButtonElement>('.gate-opt-full')?.focus({ preventScroll: true }));
 }
 
+/* Optimised version: a signal rail down the left margin. A line with a node per section; an accent
+   fill tracks reading progress and passed nodes light up; packets stream down the visible stretch.
+   The packets and the node pulse are CSS transform/opacity animations (GPU, no main-thread work);
+   the script only measures on resize and sets one transform per scrolled frame. */
+function initRail(signal: AbortSignal) {
+  const rail = $('.rail');
+  const main = $('#main');
+  if (!rail || !main || !matchMedia('(min-width: 1100px)').matches) return;
+  const secs = $$<HTMLElement>('#main section.section');
+  if (!secs.length) return;
+  rail.innerHTML = '<span class="rail-line"></span><span class="rail-fill"></span><div class="rail-flow">' + '<i></i>'.repeat(7) + '</div>';
+  const fill = rail.querySelector<HTMLElement>('.rail-fill')!;
+  let docTop = 0;
+  let height = 1;
+  let nodes: { el: HTMLElement; y: number }[] = [];
+  const layout = () => {
+    const base = main.getBoundingClientRect().top + scrollY;
+    const top = (secs[0].querySelector('.margin') ?? secs[0]).getBoundingClientRect().top + scrollY - base;
+    height = Math.max(1, main.offsetHeight - top - 48);
+    docTop = base + top;
+    rail.style.top = `${top}px`;
+    rail.style.height = `${height}px`;
+    nodes.forEach((n) => n.el.remove());
+    nodes = secs.map((sec) => {
+      const y = (sec.querySelector('.margin') ?? sec).getBoundingClientRect().top + scrollY - docTop;
+      const el = document.createElement('span');
+      el.className = 'rail-node';
+      el.style.top = `${y}px`;
+      rail.append(el);
+      return { el, y };
+    });
+  };
+  const update = () => {
+    const p = clamp((scrollY + innerHeight * 0.45 - docTop) / height, 0, 1);
+    fill.style.transform = `scaleY(${p.toFixed(4)})`;
+    const reach = p * height;
+    let current = -1;
+    nodes.forEach((n, i) => {
+      const on = n.y <= reach + 1;
+      n.el.classList.toggle('on', on);
+      if (on) current = i;
+    });
+    nodes.forEach((n, i) => n.el.classList.toggle('now', i === current));
+  };
+  let queued = false;
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      update();
+    });
+  };
+  layout();
+  update();
+  addEventListener('scroll', onScroll, { passive: true, signal });
+  // sections change height as fonts and images settle: re-measure (debounced)
+  let t = 0;
+  const ro = new ResizeObserver(() => {
+    clearTimeout(t);
+    t = window.setTimeout(() => {
+      layout();
+      update();
+    }, 150);
+  });
+  ro.observe(main);
+  onCleanup(() => {
+    ro.disconnect();
+    clearTimeout(t);
+    rail.innerHTML = '';
+  });
+}
+
 /* Optimised version: a CNN diagram in SVG (no three.js, no models). */
 function initHeroNet(signal: AbortSignal) {
+  initRail(signal);
   const box = $('.hero-net');
   if (!box) return;
   const idle = (cb: () => void) =>

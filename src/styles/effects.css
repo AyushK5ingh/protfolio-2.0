@@ -980,3 +980,163 @@ kbd {
   font-size: 11px;
   fill: var(--ink);
 }
+
+/* ---------- Signal rail (optimised version, wide screens): runs down the left margin ---------- */
+.rail {
+  display: none;
+}
+@media (min-width: 1100px) {
+  html[data-mode='lite'] #main {
+    position: relative;
+  }
+  html[data-mode='lite'] .rail {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    /* just inside the right edge of the 13rem label column, clear of the sticky labels */
+    left: calc(max(0px, (100% - var(--max)) / 2) + var(--gutter) + var(--label-col) - 1.6rem);
+    width: 1px;
+    pointer-events: none;
+  }
+}
+.rail-line,
+.rail-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+}
+.rail-line {
+  background: var(--rule-strong);
+  opacity: 0.6;
+}
+.rail-fill {
+  background: linear-gradient(180deg, var(--grad-1), var(--grad-2) 55%, var(--grad-3));
+  transform-origin: top;
+  transform: scaleY(0);
+  will-change: transform;
+}
+/* the stretch of rail on screen: packets fall through it; sticky keeps it in view while the
+   rail is, and stops it at the rail's ends */
+.rail-flow {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 21px;
+  margin-left: -10px;
+  overflow: hidden;
+}
+.rail-flow i {
+  position: absolute;
+  left: 9px;
+  top: -48px;
+  width: 3px;
+  height: 34px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, transparent, var(--accent));
+  box-shadow: 0 6px 10px -2px color-mix(in srgb, var(--accent) 70%, transparent);
+  animation: rail-drop 4.6s linear infinite;
+  will-change: transform, opacity;
+}
+.rail-flow i:nth-child(2) {
+  height: 7px;
+  width: 7px;
+  left: 7px;
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent) 65%, transparent);
+  background: var(--accent);
+  animation-duration: 6.2s;
+  animation-delay: -2.1s;
+}
+.rail-flow i:nth-child(3) {
+  height: 22px;
+  animation-duration: 3.8s;
+  animation-delay: -1.2s;
+}
+.rail-flow i:nth-child(4) {
+  height: 7px;
+  width: 7px;
+  left: 7px;
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent) 65%, transparent);
+  background: var(--accent);
+  animation-duration: 5.4s;
+  animation-delay: -4.3s;
+}
+.rail-flow i:nth-child(5) {
+  height: 46px;
+  animation-duration: 7s;
+  animation-delay: -3.4s;
+}
+.rail-flow i:nth-child(6) {
+  height: 7px;
+  width: 7px;
+  left: 7px;
+  background: var(--accent);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent) 65%, transparent);
+  animation-duration: 4.2s;
+  animation-delay: -0.6s;
+}
+.rail-flow i:nth-child(7) {
+  height: 28px;
+  animation-duration: 5.8s;
+  animation-delay: -5s;
+}
+@keyframes rail-drop {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(calc(100vh + 60px));
+    opacity: 0;
+  }
+}
+/* one node per section: lights up once reached; the current one pulses */
+.rail-node {
+  position: absolute;
+  left: -4px;
+  width: 9px;
+  height: 9px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+.rail-node.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.rail-node.now::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: rail-ping 2.2s ease-out infinite;
+}
+@keyframes rail-ping {
+  from {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-flow {
+    display: none;
+  }
+  .rail-node.now::after {
+    animation: none;
+    opacity: 0.5;
+  }
+}

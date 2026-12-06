@@ -9,7 +9,7 @@ import AboutSection from '../components/AboutSection.astro';
 import { profile, now, ticker, experience, featured, otherProjects, pullRequests, openPullRequests, fccAllMerged } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
-const orgs = [...new Set(pullRequests.map((p) => p.repo.split('/')[0]))];
+const orgs = [...new Set(pullRequests.map((p) => p.repo.split('/')[0].replace(/^fCC$/, 'freeCodeCamp')))];
 const fmtDate = (d: string) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 ---
@@ -35,6 +35,9 @@ const fmtDate = (d: string) =>
       <p class="gate-note mono">Press <kbd>1</kbd> or <kbd>2</kbd> · switch any time from the footer</p>
     </div>
   </div>
+
+  <!-- Optimised version: signal rail down the left margin (built by initRail in effects.ts) -->
+  <div class="rail" aria-hidden="true"></div>
 
   <!-- Hero -->
   <section class="hero" aria-labelledby="hero-h">
