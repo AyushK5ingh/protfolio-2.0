@@ -48,6 +48,7 @@ import {
   Shape,
   SphereGeometry,
   SRGBColorSpace,
+  type Texture,
   TorusGeometry,
   TubeGeometry,
   Vector3,
@@ -1344,12 +1345,31 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   };
 
   type Built = Awaited<ReturnType<typeof buildModel>>;
+  let holdMain = false; // true while the current car drives out: no heavy main-thread work then
+  const whenFree = async () => { while (holdMain && !disposed) await new Promise((r) => setTimeout(r, 50)); };
   /** download + build + compile shaders, without showing it */
   const prepare = async (index: number, buffer?: ArrayBuffer, progress?: (f: number) => void): Promise<Built> => {
     const built = await buildModel(models[index], buffer, progress);
     try {
       await renderer.compileAsync(built.root, camera, scene); // KHR_parallel_shader_compile, uses scene lights/env
     } catch {}
+    // Upload textures to the GPU now, one per task, instead of all at once in the first frame the
+    // car is drawn (that single frame used to stall for 150–300 ms right at the swap).
+    const texs = new Set<Texture>();
+    built.root.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (!m) return;
+      (Array.isArray(m) ? m : [m]).forEach((mat) => {
+        for (const v of Object.values(mat)) if ((v as Texture | null)?.isTexture) texs.add(v as Texture);
+      });
+    });
+    for (const t of texs) {
+      // each upload blocks for 30–60 ms: never while a car is driving across the screen
+      await whenFree();
+      if (disposed) break;
+      renderer.initTexture(t);
+      await yieldToMain();
+    }
     return built;
   };
   // One car prepared ahead (desktop only), so "Next car" swaps instantly.
@@ -1382,7 +1402,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       if (started) return;
       started = true;
       clearTimeout(preloadTimer);
-      buf.then((b) => prepare(target, b)).then(resolveB, rejectB);
+      buf.then(async (b) => { await whenFree(); return prepare(target, b); }).then(resolveB, rejectB);
     };
     preload = { index: target, built, start };
     const tryNow = () => {
@@ -1468,21 +1488,31 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const target = (modelIndex + 1) % models.length;
     const away = CAR_LENGTH * 2.4; // far enough to leave the frame at any size
     try {
-      // 1. Make sure the next car is fully ready BEFORE anything moves (no empty stage).
+      // 1. Start building the next car (no-op if the preload already did) and, at the same time,
+      //    pull away at once: a slow roll-out covers the build instead of a frozen car.
       if (preload?.index !== target) preloadTarget(target);
       preload!.start();
-      container.classList.add('is-loading-next');
+      const ready = preload!.built;
+      let isReady = false;
+      ready.then(() => (isReady = true), () => {});
+      holdMain = true;
       try {
-        await preload!.built;
+        if (!reduce) await tween(0, away, 900, easeInQuad, (v, t) => { driveG.position.x = v; swapBoost = t; });
+      } finally {
+        holdMain = false;
+      }
+      // 2. Still building once the stage is clear? Show the spinner until it is.
+      if (!isReady) container.classList.add('is-loading-next');
+      try {
+        await ready;
       } finally {
         container.classList.remove('is-loading-next');
       }
-      // 2. Quick drive-out along its heading, instant swap off-screen, drive-in and brake.
-      if (!reduce) await tween(0, away, 340, easeInQuad, (v, t) => { driveG.position.x = v; swapBoost = t; });
-      await showModel(target); // already built: instant
+      // 3. Swap off-screen (already built: instant), then drive in and brake.
+      await showModel(target);
       if (!reduce) {
         driveG.position.x = -away;
-        await tween(-away, 0, 560, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
+        await tween(-away, 0, 750, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
       }
     } catch (err) {
       console.warn('[car3d] next car failed:', err);
