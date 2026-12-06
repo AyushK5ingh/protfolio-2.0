@@ -40,7 +40,8 @@ const outDir = resolve('public/local');
 const out = resolve(outDir, `${slug}.glb`);
 mkdirSync(outDir, { recursive: true });
 
-console.log(`Optimising ${input} → public/local/${slug}.glb …`);
+const optimise = (target, textureSize, ratio, label) => {
+console.log(`Optimising ${input} → public/local/${basename(target)} (${label}) …`);
 // Run the CLI's JS entry with this Node binary: no shell, so paths are passed as-is.
 const cli = resolve('node_modules/@gltf-transform/cli/bin/cli.js');
 if (!existsSync(cli)) {
@@ -50,29 +51,35 @@ if (!existsSync(cli)) {
 const res = spawnSync(
   process.execPath,
   [
-    cli, 'optimize', resolve(input), out,
+    cli, 'optimize', resolve(input), target,
     '--compress', 'meshopt',
     '--texture-compress', 'webp',
-    '--texture-size', '1024',
+    '--texture-size', String(textureSize),
     '--flatten', 'false',
     '--join', 'false',
     '--instance', 'false',
     '--palette', 'false',
     '--simplify', args.includes('--no-simplify') ? 'false' : 'true',
-    '--simplify-ratio', '0.35',
+    '--simplify-ratio', String(ratio),
     '--simplify-error', '0.0006',
   ],
   { stdio: ['ignore', 'inherit', 'inherit'] },
 );
 if (res.status !== 0) process.exit(res.status ?? 1);
+};
+optimise(out, 1024, 0.35, 'desktop');
+// lighter variant for phones: 512px textures, stronger simplification → smaller download + faster GPU upload
+const outMobile = resolve(outDir, `${slug}.mobile.glb`);
+optimise(outMobile, 512, args.includes('--no-simplify') ? 1 : 0.2, 'mobile');
 
 const listPath = resolve(outDir, 'models.json');
 const list = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : [];
-const entry = { url: `/local/${slug}.glb` };
+const entry = { url: `/local/${slug}.glb`, bytes: statSync(out).size, mobileUrl: `/local/${slug}.mobile.glb`, mobileBytes: statSync(outMobile).size };
 if (args.includes('--recolor')) entry.recolor = true;
 if (flag('yaw')) entry.yaw = Number(flag('yaw'));
 if (flag('hide')) entry.hide = flag('hide');
-const next = list.filter((m) => m.url !== entry.url).concat(entry);
+const prev = list.find((m) => m.url === entry.url) ?? {};
+const next = list.filter((m) => m.url !== entry.url).concat({ ...prev, ...entry });
 writeFileSync(listPath, JSON.stringify(next, null, 2) + '\n');
 
 const envPath = resolve('.env.local');

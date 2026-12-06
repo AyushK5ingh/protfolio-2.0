@@ -14,6 +14,17 @@ const fmtDate = (d: string) =>
 ---
 
 <Base>
+  <div class="intro-screen" role="status" aria-live="polite">
+    <div class="intro-inner">
+      <p class="label">AKS-26 · <span>warming up the tyres</span></p>
+      <div class="intro-gantry" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map(() => <span class="intro-light"><i></i><i></i></span>)}
+      </div>
+      <p class="intro-pct mono" aria-label="Loading progress">0%</p>
+      <button class="intro-skip" type="button">Skip <kbd>Esc</kbd></button>
+    </div>
+  </div>
+
   <!-- Hero -->
   <section class="hero" aria-labelledby="hero-h">
     <div class="wrap hero-grid">

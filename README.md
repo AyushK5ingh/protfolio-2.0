@@ -25,7 +25,7 @@ npm run car:add -- path/to/model.gltf --name f40 --recolor  # repaints "paint/bo
 # other flags: --yaw 180 (fix heading), --hide "sponsor|decal" (hide matching materials/meshes), --no-simplify
 ```
 
-Each run optimises the file (meshopt + 1024px WebP, ~30 MB → ~3 MB), writes it to `public/local/`, adds it to
+Each run optimises the file into a desktop version and a lighter `.mobile.glb` (512 px textures) used on phones, (meshopt + 1024px WebP, ~30 MB → ~3 MB), writes it to `public/local/`, adds it to
 `public/local/models.json` and points `.env.local` at that list. Rebuild to see it. One model is picked at random per
 visit; the "Next car" button or the `n` key swaps live.
 

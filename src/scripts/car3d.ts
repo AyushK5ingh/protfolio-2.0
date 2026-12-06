@@ -53,6 +53,17 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { fetchWithProgress } from './fetch-progress';
+
+// Decode meshopt-compressed geometry in Web Workers instead of on the main thread.
+(MeshoptDecoder as unknown as { useWorkers?: (n: number) => void }).useWorkers?.(Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)));
+/** give the main thread back to the browser between heavy steps (keeps input and scrolling responsive) */
+const yieldToMain = () =>
+  new Promise<void>((r) => {
+    const sched = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (sched?.yield) sched.yield().then(r);
+    else setTimeout(r, 0);
+  });
 
 export type ModelSpec = {
   url: string;
@@ -71,6 +82,12 @@ type Opts = {
   reduce: boolean;
   models?: ModelSpec[];
   onModel?: (info: { credit: string; index: number; count: number }) => void;
+  /** first model to show, with its download already in flight (started before three.js loaded) */
+  initial?: { index: number; buffer: Promise<ArrayBuffer> };
+  /** download progress of the first model, 0–1 */
+  onProgress?: (fraction: number) => void;
+  /** called once the first car (model or built-in fallback) is on screen */
+  onReady?: () => void;
 };
 export type CarHandle = { dispose: () => void; next: () => void };
 type Pose = { x: number; y: number; size: number; yaw: number; pitch: number; kerb: number };
@@ -81,7 +98,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export function mountCar3D(container: HTMLElement, { reduce, models = [], onModel }: Opts): CarHandle {
+export function mountCar3D(container: HTMLElement, { reduce, models = [], onModel, initial, onProgress, onReady }: Opts): CarHandle {
   let disposed = false;
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
@@ -95,13 +112,16 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     canvas.remove();
     return { dispose: () => {}, next: () => {} };
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   // Khronos PBR Neutral: keeps reds red (ACES pushes them orange), reads like a product shot
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  // Shader error checks force synchronous compile/link (blocking the main thread for 100s of ms).
+  // Keep them while developing; production lets the driver compile in parallel.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
@@ -426,7 +446,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   };
   let studioDark: boolean | null = null;
   readTheme();
-  const themeObs = new MutationObserver(() => { readTheme(); if (reduce) render(); });
+  const themeObs = new MutationObserver(() => { readTheme(); dirty = true; if (reduce) render(); });
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /* ---------------------------------------------------------------
@@ -517,6 +537,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    dirty = true;
     buildKeys();
     if (reduce) applyPose(isFixed() ? heroPose : mobilePose(), 1), render();
   };
@@ -526,6 +547,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
 
   /* ---------- per-frame ---------- */
   const cur: Pose = { ...heroPose };
+  let dirty = true;
+  const poseDelta = (t: Pose) => Math.max(...(Object.keys(cur) as (keyof Pose)[]).map((k) => Math.abs(cur[k] - t[k])));
   const lightOffset = new Vector3();
   const visH = () => 2 * CAM_D * Math.tan((camera.fov * Math.PI) / 360);
   function applyPose(target: Pose, k: number) {
@@ -591,7 +614,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     yawG.rotation.y = 0;
     stage.updateMatrixWorld(true);
     const b = new Box3();
-    obj.traverse((o) => { if ((o as Mesh).isMesh && o.visible) b.expandByObject(o, true); });
+    // geometry bounds come from the file's accessor min/max, so this is cheap (no per-vertex walk)
+    obj.traverse((o) => { if ((o as Mesh).isMesh && o.visible) b.expandByObject(o, false); });
     const L = b.max.x - b.min.x, H = b.max.y - b.min.y, W = b.max.z - b.min.z;
     const cx = (b.max.x + b.min.x) / 2;
     anchors.nose = new Vector3(b.max.x - L * 0.04, b.min.y + H * 0.22, 0);
@@ -664,7 +688,10 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     });
   };
 
-  let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0;
+  let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0, lastMove = performance.now();
+  // While the first model downloads the canvas is invisible: render nothing, so the built-in
+  // car's shaders are never compiled unless it is actually needed (no models / load failure).
+  let awaitingModel = models.length > 0;
   let raf = 0, last = -1, running = false, visible = true;
   const loop = (now: number) => {
     if (last < 0) last = now;
@@ -674,10 +701,19 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
 
     const vel = scrollY - lastScroll;
     lastScroll = scrollY;
-    speed = lerp(speed, 3 + Math.abs(vel) * 0.9, 0.08);
+    if (vel !== 0) lastMove = now;
+    const parked = now - lastMove > 2500;
+    speed = lerp(speed, parked ? 0 : 3 + Math.abs(vel) * 0.9, parked ? 0.035 : 0.08);
     steer = lerp(steer, clamp(vel * 0.01, -0.35, 0.35), 0.1);
 
-    applyPose(isFixed() ? poseAt(scrollY) : mobilePose(), 0.12);
+    const target = isFixed() ? poseAt(scrollY) : mobilePose();
+    if (awaitingModel || (!dirty && parked && speed < 0.02 && poseDelta(target) < 1e-4)) {
+      // nothing on screen would change: skip all GPU work this frame
+      raf = requestAnimationFrame(loop);
+      return;
+    }
+    dirty = false;
+    applyPose(target, 0.12);
     activeWheels.forEach((w) => {
       w.spin.rotation.z -= Math.min(speed * 2.2, 14) * dt;
       if (w.front) w.steer.rotation.y = steer;
@@ -768,10 +804,12 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return [title, extras.author ? 'by ' + strip(extras.author) : '', lic].filter(Boolean).join(' · ');
   };
 
-  const buildModel = async (spec: ModelSpec) => {
+  const buildModel = async (spec: ModelSpec, buffer?: ArrayBuffer, progress?: (f: number) => void) => {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await loader.loadAsync(spec.url);
+    const data = buffer ?? (await fetchWithProgress(spec.url, progress));
+    const gltf = await loader.parseAsync(data, spec.url.slice(0, spec.url.lastIndexOf('/') + 1));
+    await yieldToMain();
     const root = new Group();
     const orient = new Group();
     root.add(orient);
@@ -800,6 +838,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     orient.rotation.y += ((spec.yaw ?? 0) * Math.PI) / 180;
     root.updateMatrixWorld(true);
 
+    await yieldToMain();
     // Fit length, sit on the ground, centre on the origin.
     const box = new Box3().setFromObject(orient);
     const size = box.getSize(new Vector3());
@@ -807,6 +846,9 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     orient.position.set(-c.x, -box.min.y, -c.z);
     root.scale.setScalar((CAR_LENGTH - 0.4) / Math.max(size.x, 0.001));
     root.updateMatrixWorld(true);
+
+    const fullSize = new Box3().setFromObject(root).getSize(new Vector3());
+    const shadowMinRadius = Math.max(fullSize.x, fullSize.z) * 0.04;
 
     // Material clean-up. Many converted models (Sketchfab/FBX → glTF) mark paint, rubber and
     // carbon as metallic (missing metallicFactor defaults to 1), which renders them almost black
@@ -848,7 +890,10 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     gltf.scene.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
+      // tiny parts (bolts, decals, badges) add a shadow-pass draw call each but no visible shadow
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      const r = (mesh.geometry.boundingSphere?.radius ?? 0) * mesh.matrixWorld.getMaxScaleOnAxis();
+      mesh.castShadow = r > shadowMinRadius;
       if (hideRe.test(matNames(mesh)) || hideRe.test(pathNames(mesh))) mesh.visible = false;
       if (spec.recolor) {
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
@@ -864,6 +909,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       }
     });
 
+    await yieldToMain();
     // Wheels. Strategy 1: hub nodes named Tire*/Wheel* (non-mesh) own their parts.
     // Strategy 2: cluster wheel-ish meshes into four corners around the car.
     const fixedRe = /brake(?!.?disc)|caliper|brembo|steering|suspension/i;
@@ -928,16 +974,22 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       newWheels.push({ steer, spin, front: steer.position.x > 0 });
     }
 
+    await yieldToMain();
     const extras = (gltf.asset as { extras?: Record<string, string> })?.extras;
     return { root, wheels: newWheels, paints, credit: creditFrom(spec, extras) };
   };
 
-  const showModel = async (index: number) => {
+  const showModel = async (index: number, buffer?: Promise<ArrayBuffer>, progress?: (f: number) => void) => {
     if (loading || !models.length) return;
     loading = true;
     container.classList.add('is-swapping');
     try {
-      const built = await buildModel(models[index]);
+      const built = await buildModel(models[index], buffer ? await buffer : undefined, progress);
+      if (disposed) return disposeTree(built.root);
+      // compile shaders without blocking the page (KHR_parallel_shader_compile), before it is shown
+      try {
+        await renderer.compileAsync(built.root, camera, scene); // uses scene's lights + environment
+      } catch {}
       if (disposed) return disposeTree(built.root);
       if (modelRoot) {
         yawG.remove(modelRoot);
@@ -952,6 +1004,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       renderer.toneMappingExposure = models[index].exposure ?? 1;
       activeWheels = built.wheels.length ? built.wheels : wheels;
       computeAnchors(built.root);
+      dirty = true;
+      lastMove = performance.now(); // let the new car roll for a moment
       readTheme();
       onModel?.({ credit: built.credit, index, count: models.length });
     } catch (err) {
@@ -974,18 +1028,24 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   readTheme();
   applyPose(isFixed() ? poseAt(scrollY) : mobilePose(), 1);
   computeAnchors(car);
-  render();
+  // With a model on the way the canvas stays hidden until it is ready, so don't pay to compile
+  // the built-in car's shaders now; the first visible frame is the model's.
+  if (!models.length) render();
   if (models.length) {
-    // random per visit, avoiding the one shown last time
-    let last = -1;
-    try { last = Number(localStorage.getItem('car:last') ?? -1); } catch {}
-    let first = Math.floor(Math.random() * models.length);
-    if (models.length > 1 && first === last) first = (first + 1) % models.length;
-    try { localStorage.setItem('car:last', String(first)); } catch {}
+    const first = initial && initial.index < models.length ? initial.index : 0;
     const fallback = setTimeout(markReady, 9000);
-    void showModel(first).finally(() => { clearTimeout(fallback); if (!disposed) markReady(); });
+    void showModel(first, initial?.buffer, onProgress).finally(() => {
+      clearTimeout(fallback);
+      awaitingModel = false;
+      dirty = true;
+      if (!disposed) {
+        markReady();
+        onReady?.();
+      }
+    });
   } else {
     markReady();
+    onReady?.();
   }
   start();
 

@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import '../styles/global.css';
 import '../styles/effects.css';
 import { ClientRouter } from 'astro:transitions';
+import serifFont from '@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2?url';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { profile, experience } from '../data/site';
@@ -42,6 +43,7 @@ const jsonLd = {
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={serifFont} as="font" type="font/woff2" crossorigin />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0908" media="(prefers-color-scheme: dark)" />
@@ -71,6 +73,11 @@ const jsonLd = {
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('fx');
         };
         apply(document);
+        // first home-page visit this session: show the start-lights intro while the car loads
+        try {
+          if (location.pathname === '/' && innerWidth >= 1100 && !sessionStorage.getItem('intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+            document.documentElement.classList.add('intro-active');
+        } catch (_) {}
         if (!window.__themeHooked) {
           window.__themeHooked = true;
           document.addEventListener('astro:before-swap', (e) => apply(e.newDocument));

@@ -1,3 +1,5 @@
+import { fetchWithProgress } from './fetch-progress';
+
 /* =====================================================================
    Effects engine. Runs on every page load (including client-side
    navigations via Astro's ClientRouter) and cleans up before each swap.
@@ -152,8 +154,12 @@ function splitWords(el: HTMLElement) {
 function initHero() {
   const h = $('.hero h1');
   if (!h) return;
-  if (!reduce()) splitWords(h);
-  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in')));
+  // Word-by-word rise only on desktop, where it plays as the intro lifts. On phones the headline is
+  // the largest paint, so it shows immediately (hiding it would delay LCP by seconds).
+  if (!reduce() && matchMedia('(min-width: 1100px)').matches) splitWords(h);
+  const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in')));
+  if (document.documentElement.classList.contains('intro-active')) addEventListener('intro:done', reveal, { once: true });
+  else reveal();
 }
 
 /* ---------------------------------------------------------------------
@@ -634,7 +640,7 @@ function initSmoothAnchors(signal: AbortSignal) {
 /* ---------------------------------------------------------------------
    16. Hero 3D race car (three.js), lazy-loaded after first paint
    --------------------------------------------------------------------- */
-type ModelSpec = import('./car3d').ModelSpec;
+type ModelSpec = import('./car3d').ModelSpec & { bytes?: number; mobileUrl?: string; mobileBytes?: number };
 async function loadModelList(): Promise<ModelSpec[]> {
   const list = import.meta.env.PUBLIC_CAR_MODELS as string | undefined;
   const single = import.meta.env.PUBLIC_CAR_MODEL as string | undefined;
@@ -650,24 +656,111 @@ async function loadModelList(): Promise<ModelSpec[]> {
   return single ? [{ url: single, recolor: true }] : [];
 }
 
+/* Which model to show first. Data-saver / 2G: none (built-in car, zero download).
+   Phones and tablets: the smallest file. Desktop: random, avoiding last visit's car. */
+function pickModel(models: ModelSpec[]): number {
+  if (!models.length) return -1;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '')) return -1;
+  let last = -1;
+  try { last = Number(localStorage.getItem('car:last') ?? -1); } catch {}
+  let pick: number;
+  if (innerWidth < 1100) {
+    const size = (m: ModelSpec) => m.mobileBytes ?? m.bytes ?? Infinity;
+    pick = models.reduce((best, m, i) => (size(m) < size(models[best]) ? i : best), 0);
+  } else {
+    pick = Math.floor(Math.random() * models.length);
+    if (models.length > 1 && pick === last) pick = (pick + 1) % models.length;
+  }
+  try { localStorage.setItem('car:last', String(pick)); } catch {}
+  return pick;
+}
+
+/* ---------- intro: F1 start lights driven by real load progress ---------- */
+const introOn = () => document.documentElement.classList.contains('intro-active');
+function introProgress(p: number) {
+  if (!introOn()) return;
+  const lit = Math.min(5, Math.floor(p * 5 + 1e-6));
+  $$('.intro-light').forEach((l, i) => l.classList.toggle('on', i < lit));
+  const pct = $('.intro-pct');
+  if (pct) pct.textContent = `${Math.round(p * 100)}%`;
+}
+let introClosing = false;
+function introDone(immediate = false) {
+  if (!introOn() || introClosing) return;
+  introClosing = true;
+  const el = $('.intro-screen');
+  const finish = () => {
+    document.documentElement.classList.remove('intro-active');
+    try { sessionStorage.setItem('intro', '1'); } catch {}
+    dispatchEvent(new Event('intro:done'));
+  };
+  if (immediate || !el) return finish();
+  introProgress(1);
+  // all five lit… hold… lights out and away we go
+  setTimeout(() => {
+    el.classList.add('is-out');
+    setTimeout(finish, 650);
+  }, 420);
+}
+function initIntro(signal: AbortSignal) {
+  if (!introOn()) return;
+  if (reduce()) return introDone(true);
+  const cap = setTimeout(() => introDone(), 4000);
+  onCleanup(() => clearTimeout(cap));
+  $('.intro-skip')?.addEventListener('click', () => introDone(true), { signal });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') introDone(true); }, { signal });
+  introProgress(0.04);
+}
+
 function initHero3D(signal: AbortSignal) {
   const box = $('.hero-3d');
-  if (!box) return;
-  const idle = (cb: () => void) =>
-    'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1200 }) : setTimeout(cb, 300);
-  idle(async () => {
+  if (!box) return introDone(true);
+  // Desktop: the car is part of the first screen, so start the three.js chunk and the model
+  // download in parallel right after first paint. Phones/tablets: the car sits below the fold,
+  // so load it only when the visitor scrolls near it.
+  if (matchMedia('(min-width: 1100px)').matches) {
+    requestAnimationFrame(() => requestAnimationFrame(() => void boot()));
+  } else {
+    introDone(true);
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        void boot();
+      },
+      { rootMargin: '0px' }, // only once it is actually on screen (it starts below the fold on phones)
+    );
+    io.observe(box);
+    onCleanup(() => io.disconnect());
+  }
+  const boot = async () => {
     if (signal.aborted) return;
-    const { mountCar3D } = await import('./car3d');
+    const engine = import('./car3d');
+    const all = await loadModelList();
     if (signal.aborted) return;
-    // Optional external models, configured per machine in .env.local (see README):
-    // PUBLIC_CAR_MODELS points at a JSON list; PUBLIC_CAR_MODEL at a single .glb.
-    const models = await loadModelList();
+    // phones/tablets get the lighter variant of each model when one exists
+    const models = innerWidth < 1100 ? all.map((m) => (m.mobileUrl ? { ...m, url: m.mobileUrl } : m)) : all;
+    const index = pickModel(models);
+    let dl = index >= 0 ? 0 : 1;
+    let eng = 0;
+    const report = () => introProgress(0.08 + 0.17 * eng + 0.7 * dl);
+    const buffer =
+      index >= 0
+        ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); })
+        : undefined;
+    buffer?.catch(() => {}); // failures are handled where it is awaited (built-in car fallback)
+    const { mountCar3D } = await engine;
+    eng = 1;
+    report();
     if (signal.aborted) return;
     const credit = $('.car-credit');
     const nextBtn = $<HTMLButtonElement>('.car-next');
     const car = mountCar3D(box, {
       reduce: reduce(),
-      models,
+      models: index >= 0 ? models : [],
+      initial: index >= 0 && buffer ? { index, buffer } : undefined,
+      onReady: () => introDone(),
       onModel: ({ credit: text, count }) => {
         // textContent: the credit comes from the model file
         if (credit) credit.textContent = text ? `Model: ${text}.` : '';
@@ -687,7 +780,7 @@ function initHero3D(signal: AbortSignal) {
       { signal },
     );
     onCleanup(car.dispose);
-  });
+  };
 }
 
 /* ---------------------------------------------------------------------
@@ -714,24 +807,32 @@ function init() {
   ac = new AbortController();
   const { signal } = ac;
 
+  // needed for the first screen and for scrolling
   initTheme(signal);
   initClock();
+  initIntro(signal);
   initHero();
   initReveal();
-  initScramble(signal);
   initCountUp();
   initScroll(signal);
-  initHoverPreview(signal);
-  initMagnetic(signal);
   initContact(signal);
   initScrollspy(signal);
-  initStackLinks(signal);
-  initTilt(signal);
-  initTicker(signal);
-  initShortcuts(signal);
   initSmoothAnchors(signal);
   initHero3D(signal);
-  greet();
+  // nice-to-haves: wait until the browser is idle so they don't compete with loading
+  const later = () => {
+    if (signal.aborted) return;
+    initScramble(signal);
+    initHoverPreview(signal);
+    initMagnetic(signal);
+    initStackLinks(signal);
+    initTilt(signal);
+    initTicker(signal);
+    initShortcuts(signal);
+    greet();
+  };
+  if ('requestIdleCallback' in window) (window as any).requestIdleCallback(later, { timeout: 2000 });
+  else setTimeout(later, 600);
 }
 
 document.addEventListener('astro:page-load', init);
