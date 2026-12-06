@@ -1,0 +1,93 @@
+[
+  {
+    "url": "/cars/mp45.glb",
+    "credit": "McLaren MP4-5 · CGTrader free model",
+    "bytes": 6675344,
+    "mobileUrl": "/cars/mp45.mobile.glb",
+    "mobileBytes": 1130756
+  },
+  {
+    "url": "/cars/f40.glb",
+    "recolor": true,
+    "bytes": 5937608,
+    "mobileUrl": "/cars/f40.mobile.glb",
+    "mobileBytes": 3311512
+  },
+  {
+    "url": "/cars/valkyrie.glb",
+    "hide": "blur|ext_decals",
+    "exposure": 1.15,
+    "bytes": 8022144,
+    "mobileUrl": "/cars/valkyrie.mobile.glb",
+    "mobileBytes": 4537160
+  },
+  {
+    "url": "/cars/f175.glb",
+    "bytes": 5257828,
+    "mobileUrl": "/cars/f175.mobile.glb",
+    "mobileBytes": 3342064,
+    "hide": "cinture_off"
+  },
+  {
+    "url": "/cars/brabus.glb",
+    "bytes": 10765252,
+    "mobileUrl": "/cars/brabus.mobile.glb",
+    "mobileBytes": 3252668,
+    "credit": "Mercedes-Benz S-Class W223 Brabus"
+  },
+  {
+    "url": "/cars/sf26.glb",
+    "bytes": 5409248,
+    "mobileUrl": "/cars/sf26.mobile.glb",
+    "mobileBytes": 2318460
+  },
+  {
+    "url": "/cars/rb16b.glb",
+    "bytes": 4192712,
+    "mobileUrl": "/cars/rb16b.mobile.glb",
+    "mobileBytes": 2694900
+  },
+  {
+    "url": "/cars/rb22.glb",
+    "bytes": 5760324,
+    "mobileUrl": "/cars/rb22.mobile.glb",
+    "mobileBytes": 2244236
+  },
+  {
+    "url": "/cars/chiron.glb",
+    "bytes": 2276768,
+    "mobileUrl": "/cars/chiron.mobile.glb",
+    "mobileBytes": 1554548,
+    "credit": "Bugatti Chiron Super Sport 300+",
+    "exposure": 1.15,
+    "shadow": 1.6,
+    "tune": {
+      "_Coloured$": {
+        "color": "#2a2f37",
+        "metalness": 0.5,
+        "roughness": 0.22,
+        "env": 1.6
+      },
+      "_Base$": {
+        "color": "#1c1d22",
+        "roughness": 0.6
+      },
+      "Carbon1": {
+        "metalness": 0.1,
+        "roughness": 0.32,
+        "lift": 2,
+        "env": 1.5
+      },
+      "Calliper_Color": {
+        "color": "#2a2c31",
+        "roughness": 0.35
+      },
+      "CarPaint": {
+        "color": "#ff4a12",
+        "metalness": 0.2,
+        "roughness": 0.35,
+        "env": 0.6
+      }
+    }
+  }
+]

@@ -675,7 +675,8 @@ function initSmoothAnchors(signal: AbortSignal) {
    --------------------------------------------------------------------- */
 type ModelSpec = import('./car3d').ModelSpec & { bytes?: number; mobileUrl?: string; mobileBytes?: number };
 async function loadModelList(): Promise<ModelSpec[]> {
-  const list = import.meta.env.PUBLIC_CAR_MODELS as string | undefined;
+  // the published car list ships with the site; PUBLIC_CAR_MODELS can point elsewhere for testing
+  const list = (import.meta.env.PUBLIC_CAR_MODELS as string | undefined) ?? '/cars/models.json';
   const single = import.meta.env.PUBLIC_CAR_MODEL as string | undefined;
   if (list) {
     try {
