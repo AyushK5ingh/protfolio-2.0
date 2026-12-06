@@ -1415,7 +1415,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return built;
   };
   // One car prepared ahead (desktop only), so "Next car" swaps instantly.
-  let preload: { index: number; built: Promise<Built>; start: () => void } | null = null;
+  let preload: { index: number; built: Promise<Built>; downloaded: Promise<unknown>; start: () => void } | null = null;
   const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const dropPreload = () => {
     if (!preload) return;
@@ -1446,7 +1446,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       clearTimeout(preloadTimer);
       buf.then(async (b) => { await whenFree(); return prepare(target, b); }).then(resolveB, rejectB);
     };
-    preload = { index: target, built, start };
+    preload = { index: target, built, downloaded: buf, start };
     const tryNow = () => {
       if (disposed || started) return;
       if (performance.now() - lastMove < 2500 || loading) {
@@ -1457,6 +1457,18 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       else start();
     };
     preloadTimer = window.setTimeout(tryNow, 1200);
+  };
+
+  const warmUp = (obj: Object3D) => {
+    const culled: Object3D[] = [];
+    obj.traverse((o) => {
+      if ((o as Mesh).isMesh && o.frustumCulled) {
+        o.frustumCulled = false;
+        culled.push(o);
+      }
+    });
+    render();
+    culled.forEach((o) => (o.frustumCulled = true));
   };
 
   const showModel = async (index: number, buffer?: Promise<ArrayBuffer>, progress?: (f: number) => void) => {
@@ -1531,30 +1543,44 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const target = (modelIndex + 1) % models.length;
     const away = CAR_LENGTH * 2.4; // far enough to leave the frame at any size
     try {
-      // 1. Start building the next car (no-op if the preload already did) and, at the same time,
-      //    pull away at once: a slow roll-out covers the build instead of a frozen car.
       if (preload?.index !== target) preloadTarget(target);
-      preload!.start();
-      const ready = preload!.built;
+      const pl = preload!;
       let isReady = false;
-      ready.then(() => (isReady = true), () => {});
+      let downloaded = false;
+      pl.built.then(() => (isReady = true), () => {});
+      pl.downloaded.then(() => (downloaded = true), () => {});
+      await Promise.resolve(); // let already-settled promises flip the flags
+      // Heavy main-thread work (parse, build, GPU uploads) waits until the outgoing car has left.
       holdMain = true;
+      pl.start();
       try {
+        // 1. On a slow connection the next car may still be downloading: wait with the current car
+        //    parked (network only, nothing stutters) and the spinner on the button, instead of
+        //    leaving an empty stage.
+        if (!downloaded && !isReady) {
+          container.classList.add('is-loading-next');
+          try {
+            await pl.downloaded;
+          } finally {
+            container.classList.remove('is-loading-next');
+          }
+        }
+        // 2. Drive out smoothly (nothing heavy runs while a car is moving).
         if (!reduce) await tween(0, away, 900, easeInQuad, (v, t) => { driveG.position.x = v; swapBoost = t; });
       } finally {
         holdMain = false;
       }
-      // 2. Still building once the stage is clear? Show the spinner until it is.
+      // 3. Build off-stage (spinner if it takes a moment), swap, warm the GPU, then drive in.
       if (!isReady) container.classList.add('is-loading-next');
       try {
-        await ready;
+        await pl.built;
       } finally {
         container.classList.remove('is-loading-next');
       }
-      // 3. Swap off-screen (already built: instant), then drive in and brake.
       await showModel(target);
       if (!reduce) {
         driveG.position.x = -away;
+        if (modelRoot) warmUp(modelRoot);
         await tween(-away, 0, 750, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
       }
     } catch (err) {
