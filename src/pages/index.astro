@@ -15,6 +15,35 @@ const fmtDate = (d: string) =>
 ---
 
 <Base>
+  <!-- Version gate (first home visit per session): optimised or full; full plays the start lights
+       while the car loads. Hidden unless html.gate-on. -->
+  <div class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-h">
+    <div class="gate-choose">
+      <p class="label gate-who">{profile.name} · {profile.role}</p>
+      <h2 id="gate-h">Pick your ride.</h2>
+      <div class="gate-options">
+        <button type="button" class="gate-opt" data-mode="lite">
+          <span class="label"><span class="num">01</span> Optimised</span>
+          <strong>Light and quick</strong>
+          <span class="gate-desc">The site with a small live neural-network drawing. No 3D cars, loads in a blink.</span>
+        </button>
+        <button type="button" class="gate-opt gate-opt-full" data-mode="full">
+          <span class="label"><span class="num">02</span> Full</span>
+          <strong>Race spec</strong>
+          <span class="gate-desc">3D cars that drive as you scroll, studio lighting, start lights. A few MB.</span>
+        </button>
+      </div>
+      <p class="gate-note mono">Press <kbd>1</kbd> or <kbd>2</kbd> · switch any time from the footer</p>
+    </div>
+    <div class="gate-lights" aria-live="polite">
+      <div class="gantry" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map(() => <span class="gl-light"><i></i><i></i></span>)}
+      </div>
+      <p class="gl-go">Lights out and away we go</p>
+      <p class="gl-status mono">Starting engine</p>
+      <button class="gl-skip" type="button">Skip <kbd>Esc</kbd></button>
+    </div>
+  </div>
 
   <!-- Hero -->
   <section class="hero" aria-labelledby="hero-h">
@@ -62,6 +91,7 @@ const fmtDate = (d: string) =>
         </div>
       </div>
 
+      <figure class="hero-net" aria-label="Interactive 3D drawing of a neural network running a forward pass"></figure>
       <div class="hero-3d" role="img" aria-label="3D model of an open-wheel race car that spins and moves as you scroll"></div>
       <button class="car-next" type="button" hidden aria-label="Show the next car">Next car <kbd>n</kbd></button>
 
@@ -155,6 +185,42 @@ const fmtDate = (d: string) =>
   }
   .hero-grid {
     position: relative;
+  }
+  /* Optimised version: the live neural-network drawing instead of the car */
+  :global(html:not([data-mode='lite'])) .hero-net,
+  :global(html[data-mode='lite']) .hero-3d,
+  :global(html[data-mode='lite']) .car-next {
+    display: none;
+  }
+  .hero-net {
+    position: absolute;
+    z-index: 0;
+    right: var(--gutter);
+    top: -2.5rem;
+    width: min(50%, 640px);
+    height: 540px;
+    margin: 0;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .hero-net:global(.is-dragging) {
+    cursor: grabbing;
+  }
+  .hero-net :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.2s var(--ease);
+    -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  }
+  .hero-net:global(.is-ready) :global(canvas) {
+    opacity: 1;
+  }
+  .hero-net:global(.no-webgl) {
+    display: none;
   }
   h1 {
     position: relative;
@@ -382,6 +448,15 @@ const fmtDate = (d: string) =>
   @media (max-width: 1020px) {
     .hero-grid {
       grid-template-columns: var(--label-col) minmax(0, 1fr);
+    }
+    .hero-net {
+      position: relative;
+      right: auto;
+      top: auto;
+      grid-column: 1 / -1;
+      width: 100%;
+      height: 380px;
+      margin-top: 2rem;
     }
     h1 {
       max-width: 16ch;

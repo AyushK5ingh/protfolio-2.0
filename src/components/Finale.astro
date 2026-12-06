@@ -123,10 +123,11 @@ const right = specSheet.filter((s) => s.side === 'right');
 
   /* Desktop with motion: pin the stage full-screen, car in the middle, callouts around it. */
   @media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
-    .finale {
+    /* only with the car (full version); the optimised version keeps the plain layout */
+    :global(html:not([data-mode='lite'])) .finale {
       height: 260vh;
     }
-    .finale-stage {
+    :global(html:not([data-mode='lite'])) .finale-stage {
       position: sticky;
       top: 0;
       height: 100vh;
@@ -134,7 +135,7 @@ const right = specSheet.filter((s) => s.side === 'right');
       padding: 0;
       overflow: hidden;
     }
-    .finale-lines {
+    :global(html:not([data-mode='lite'])) .finale-lines {
       display: block;
       position: absolute;
       inset: 0;
@@ -144,7 +145,7 @@ const right = specSheet.filter((s) => s.side === 'right');
       overflow: hidden;
       transition: opacity 0.2s linear;
     }
-    .finale-lines :global(path) {
+    :global(html:not([data-mode='lite'])) .finale-lines :global(path) {
       fill: none;
       stroke: var(--ink);
       stroke-width: 1;
@@ -153,15 +154,15 @@ const right = specSheet.filter((s) => s.side === 'right');
       stroke-opacity: 0.85;
       transition: opacity 0.35s var(--ease);
     }
-    .finale-lines :global(circle) {
+    :global(html:not([data-mode='lite'])) .finale-lines :global(circle) {
       transition: opacity 0.35s var(--ease);
     }
-    .finale-lines :global(circle) {
+    :global(html:not([data-mode='lite'])) .finale-lines :global(circle) {
       fill: var(--paper);
       stroke: var(--accent);
       stroke-width: 2;
     }
-    .finale-lines :global(circle.pulse) {
+    :global(html:not([data-mode='lite'])) .finale-lines :global(circle.pulse) {
       fill: none;
       stroke: var(--accent);
       stroke-width: 1;
@@ -170,7 +171,7 @@ const right = specSheet.filter((s) => s.side === 'right');
       transform-box: fill-box;
       transform-origin: center;
     }
-    .finale-head {
+    :global(html:not([data-mode='lite'])) .finale-head {
       position: absolute;
       top: 5.5rem;
       left: 50%;
@@ -178,24 +179,24 @@ const right = specSheet.filter((s) => s.side === 'right');
       text-align: center;
       width: min(48rem, 90vw);
     }
-    .finale-head h2 {
+    :global(html:not([data-mode='lite'])) .finale-head h2 {
       font-size: clamp(2.4rem, 1.2rem + 3.4vw, 4.6rem);
     }
-    .callouts {
+    :global(html:not([data-mode='lite'])) .callouts {
       position: absolute;
       top: 30vh;
       width: min(15.5rem, 17vw);
       margin: 0;
       gap: 9vh;
     }
-    .callouts-left {
+    :global(html:not([data-mode='lite'])) .callouts-left {
       left: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter)));
     }
-    .callouts-right {
+    :global(html:not([data-mode='lite'])) .callouts-right {
       right: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter)));
       text-align: right;
     }
-    .callout {
+    :global(html:not([data-mode='lite'])) .callout {
       padding: 0.6rem 0 0.4rem;
       /* a soft halo keeps text legible where the car passes behind it, without boxes */
       text-shadow:
@@ -203,7 +204,7 @@ const right = specSheet.filter((s) => s.side === 'right');
         0 0 6px var(--paper),
         0 0 2px var(--paper);
     }
-    .finale-foot {
+    :global(html:not([data-mode='lite'])) .finale-foot {
       position: absolute;
       bottom: 3.5rem;
       left: 50%;
@@ -212,7 +213,7 @@ const right = specSheet.filter((s) => s.side === 'right');
       flex-direction: column;
       gap: 0.8rem;
     }
-    .finale-hint {
+    :global(html:not([data-mode='lite'])) .finale-hint {
       display: inline;
     }
   }

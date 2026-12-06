@@ -100,8 +100,10 @@ type Opts = {
   onProgress?: (fraction: number) => void;
   /** called once the first car (model or built-in fallback) is on screen */
   onReady?: () => void;
+  /** keep the first car off-stage once it is ready; it enters when rollIn() is called */
+  holdOffstage?: boolean;
 };
-export type CarHandle = { dispose: () => void; next: () => void };
+export type CarHandle = { dispose: () => void; next: () => void; rollIn: () => Promise<void> };
 type Pose = { x: number; y: number; size: number; yaw: number; pitch: number; kerb: number };
 
 const CAR_LENGTH = 5.4; // world units, used to size the car on screen
@@ -110,7 +112,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export function mountCar3D(container: HTMLElement, { reduce, models = [], onModel, initial, onProgress, onReady }: Opts): CarHandle {
+export function mountCar3D(container: HTMLElement, { reduce, models = [], onModel, initial, onProgress, onReady, holdOffstage }: Opts): CarHandle {
   let disposed = false;
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
@@ -122,7 +124,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   } catch {
     container.classList.add('no-webgl');
     canvas.remove();
-    return { dispose: () => {}, next: () => {} };
+    return { dispose: () => {}, next: () => {}, rollIn: async () => {} };
   }
   // Sharp on high-density desktop screens; phones stay at 1.5. Adaptive quality drops to 1 if slow.
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth >= 1100 ? 2 : 1.5));
@@ -1530,6 +1532,23 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   // With a model on the way the canvas stays hidden until it is ready, so don't pay to compile
   // the built-in car's shaders now; the first visible frame is the model's.
   if (!models.length) render();
+  // Intro: the first car waits off-stage (left of the frame) until rollIn()
+  const OFFSTAGE = -CAR_LENGTH * 2.4;
+  let firstReady!: () => void;
+  const ready = new Promise<void>((r) => (firstReady = r));
+  if (holdOffstage && !reduce) driveG.position.x = OFFSTAGE;
+  const rollIn = async () => {
+    await ready;
+    if (disposed || driveG.position.x === 0) return;
+    swapping = true; // no car swap mid-entry
+    try {
+      await tween(OFFSTAGE, 0, 1500, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
+    } finally {
+      driveG.position.x = 0;
+      swapBoost = 0;
+      swapping = false;
+    }
+  };
   if (models.length) {
     const first = initial && initial.index < models.length ? initial.index : 0;
     const fallback = setTimeout(markReady, 9000);
@@ -1539,11 +1558,14 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       dirty = true;
       if (!disposed) {
         markReady();
+        firstReady();
         onReady?.();
       }
     });
   } else {
+    driveG.position.x = 0; // the built-in car is not in driveG; nothing to roll in
     markReady();
+    firstReady();
     onReady?.();
   }
   start();
@@ -1567,5 +1589,5 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     renderer.forceContextLoss();
     canvas.remove();
   };
-  return { dispose, next };
+  return { dispose, next, rollIn };
 }

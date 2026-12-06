@@ -1,4 +1,5 @@
 import { fetchWithProgress } from './fetch-progress';
+import type { CarHandle } from './car3d';
 
 /* =====================================================================
    Effects engine. Runs on every page load (including client-side
@@ -158,7 +159,9 @@ function initHero() {
   // the largest paint, so it shows immediately (hiding it would delay LCP by seconds).
   if (!reduce() && matchMedia('(min-width: 1100px)').matches) splitWords(h);
   const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in')));
-  reveal();
+  // behind the version gate: rise as it lifts
+  if (document.documentElement.classList.contains('gate-on')) addEventListener('intro:done', reveal, { once: true });
+  else reveal();
 }
 
 /* ---------------------------------------------------------------------
@@ -664,13 +667,165 @@ function pickModel(models: ModelSpec[]): number {
   return 0;
 }
 
-function initHero3D(signal: AbortSignal) {
-  const box = $('.hero-3d');
+/* ---------- Version: optimised ('lite', network drawing) or full (3D cars) ---------- */
+type Mode = 'lite' | 'full';
+const root = document.documentElement;
+const getMode = () => root.dataset.mode as Mode | undefined;
+const setMode = (m: Mode) => {
+  root.dataset.mode = m;
+  try { sessionStorage.setItem('mode', m); } catch {}
+};
+/** Loading hooks used while the start lights are up. */
+type IntroHooks = { progress: (p: number, label: string) => void; ready: () => void; car: (c: CarHandle) => void };
+
+function initStage(signal: AbortSignal) {
+  if (!$('.hero')) return; // only the home page has a stage
+  const gate = $('.gate');
+  let introNext = false;
+  try {
+    introNext = sessionStorage.getItem('intro-next') === 'full';
+    sessionStorage.removeItem('intro-next');
+  } catch {}
+  if (gate && (!getMode() || introNext)) {
+    root.classList.add('gate-on');
+    initGate(gate, signal, introNext);
+    return;
+  }
+  root.classList.remove('gate-on');
+  if (getMode() === 'lite') initHeroNet(signal);
+  else initHero3D(signal);
+}
+
+function initModeSwitch(signal: AbortSignal) {
+  const btn = $<HTMLButtonElement>('.mode-switch');
+  if (!btn) return;
+  const lite = getMode() === 'lite';
+  btn.textContent = lite ? 'Switch to the full version' : 'Switch to the optimised version';
+  btn.hidden = !getMode();
+  btn.addEventListener(
+    'click',
+    () => {
+      if (lite) {
+        // switching up: play the start lights while the car loads
+        setMode('full');
+        try { sessionStorage.setItem('intro-next', 'full'); } catch {}
+      } else setMode('lite');
+      if (location.pathname === '/') location.reload();
+      else location.href = '/';
+    },
+    { signal },
+  );
+}
+
+function initGate(gate: HTMLElement, signal: AbortSignal, straightToLights: boolean) {
+  let chosen = false;
+  const leave = (onLifted?: () => void) => {
+    // the curtain lifts while the page animates in underneath
+    gate.classList.add('is-leaving');
+    root.classList.add('intro-go');
+    dispatchEvent(new Event('intro:done'));
+    setTimeout(() => {
+      root.classList.remove('gate-on');
+      gate.classList.remove('is-leaving', 'is-go');
+      delete gate.dataset.step;
+      onLifted?.();
+    }, reduce() ? 0 : 760);
+    setTimeout(() => root.classList.remove('intro-go'), 2600);
+    initModeSwitch(signal);
+  };
+  const choose = (m: Mode) => {
+    if (chosen) return;
+    chosen = true;
+    setMode(m);
+    if (m === 'lite') {
+      initHeroNet(signal);
+      leave();
+    } else runLights(gate, signal, leave);
+  };
+  gate.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
+    b.addEventListener('click', () => choose(b.dataset.mode as Mode), { signal }),
+  );
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (chosen) return;
+      if (e.key === '1') choose('lite');
+      if (e.key === '2') choose('full');
+    },
+    { signal },
+  );
+  if (straightToLights) choose('full');
+  else requestAnimationFrame(() => gate.querySelector<HTMLButtonElement>('.gate-opt-full')?.focus({ preventScroll: true }));
+}
+
+/* Start lights driven by real loading: light n needs both its slot in the sequence and that much
+   of the car loaded (the fifth needs the car built, compiled and its textures on the GPU). Then a
+   short random hold, lights out (green) and away we go: the gate lifts and the car rolls in. */
+function runLights(gate: HTMLElement, signal: AbortSignal, leave: (onLifted?: () => void) => void) {
+  gate.dataset.step = 'lights';
+  const lights = Array.from(gate.querySelectorAll<HTMLElement>('.gl-light'));
+  const status = gate.querySelector<HTMLElement>('.gl-status');
+  let progress = 0;
+  let label = 'Starting engine';
+  let ready = false;
+  let car: CarHandle | null = null;
+  initHero3D(signal, {
+    progress: (p, l) => { progress = p; label = l; },
+    ready: () => { ready = true; },
+    car: (c) => { car = c; },
+  });
+  const pace = reduce() ? 0 : 620; // ms between lights at best (F1: one a second)
+  const t0 = performance.now();
+  let lit = 0;
+  let goAt = 0;
+  let out = false;
+  const lightsOut = () => {
+    if (out) return;
+    out = true;
+    lights.forEach((l) => l.classList.add('on'));
+    gate.classList.add('is-go');
+    setTimeout(() => {
+      leave();
+      setTimeout(() => void (car as CarHandle | null)?.rollIn(), 200); // rolls in as the curtain lifts (waits if still loading)
+    }, reduce() ? 0 : 950);
+  };
+  gate.querySelector('.gl-skip')?.addEventListener('click', lightsOut, { signal });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') lightsOut(); }, { signal });
+  const tick = (now: number) => {
+    if (signal.aborted || out) return;
+    const p = ready ? 1 : Math.min(progress, 0.95);
+    while (lit < 5 && now - t0 >= pace * (lit + 1) && (lit < 4 ? p >= (lit + 1) / 5 : ready)) {
+      lights[lit].classList.add('on');
+      lit++;
+    }
+    if (status) status.textContent = ready ? 'Ready' : `${label} · ${Math.round(p * 100)}%`;
+    if (lit === 5 && !goAt) goAt = now + (reduce() ? 0 : 400 + Math.random() * 700);
+    if ((goAt && now >= goAt) || now - t0 > 20000) return lightsOut(); // never trap anyone behind it
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* Optimised version: the original live neural-network drawing (small three.js scene, no models). */
+function initHeroNet(signal: AbortSignal) {
+  const box = $('.hero-net');
   if (!box) return;
-  // Desktop: the car is part of the first screen, so start the three.js chunk and the model
-  // download in parallel right after first paint. Phones/tablets: the car sits below the fold,
-  // so load it only when the visitor scrolls near it.
-  if (matchMedia('(min-width: 1100px)').matches) {
+  const idle = (cb: () => void) =>
+    'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1200 }) : setTimeout(cb, 300);
+  idle(async () => {
+    if (signal.aborted) return;
+    const { mountHero3D } = await import('./hero3d');
+    if (signal.aborted) return;
+    onCleanup(mountHero3D(box, { reduce: reduce() }));
+  });
+}
+
+function initHero3D(signal: AbortSignal, intro?: IntroHooks) {
+  const box = $('.hero-3d');
+  if (!box) return intro?.ready();
+  // With the start lights up, load at once (the lights are the loading screen). Otherwise, desktop:
+  // start right after first paint; phones/tablets: only once the visitor scrolls to the car.
+  if (intro || matchMedia('(min-width: 1100px)').matches) {
     requestAnimationFrame(() => requestAnimationFrame(() => void boot()));
   } else {
     const io = new IntersectionObserver(
@@ -686,18 +841,22 @@ function initHero3D(signal: AbortSignal) {
   }
   const boot = async () => {
     if (signal.aborted) return;
+    intro?.progress(0.04, 'Starting engine');
     const engine = import('./car3d');
     const all = await loadModelList();
     if (signal.aborted) return;
     // phones/tablets get the lighter variant of each model when one exists
     const models = innerWidth < 1100 ? all.map((m) => (m.mobileUrl ? { ...m, url: m.mobileUrl } : m)) : all;
     const index = pickModel(models);
-    const buffer =
-      index >= 0
-        ? fetchWithProgress(models[index].url)
-        : undefined;
+    let eng = 0;
+    let dl = index >= 0 ? 0 : 1;
+    const report = () =>
+      intro?.progress(0.04 + 0.12 * eng + 0.64 * dl, dl < 1 ? 'Fuelling up' : eng < 1 ? 'Starting engine' : 'Warming the tyres');
+    const buffer = index >= 0 ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); }) : undefined;
     buffer?.catch(() => {}); // failures are handled where it is awaited (built-in car fallback)
     const { mountCar3D } = await engine;
+    eng = 1;
+    report();
     if (signal.aborted) return;
     const credit = $('.car-credit');
     const nextBtn = $<HTMLButtonElement>('.car-next');
@@ -705,8 +864,9 @@ function initHero3D(signal: AbortSignal) {
       reduce: reduce(),
       models: index >= 0 ? models : [],
       initial: index >= 0 && buffer ? { index, buffer } : undefined,
+      holdOffstage: !!intro,
+      onReady: () => intro?.ready(),
       onModel: ({ credit: text, count }) => {
-        // textContent: the credit comes from the model file
         if (credit) {
           credit.textContent = text; // textContent: the credit comes from the model file
           credit.parentElement?.toggleAttribute('hidden', !text);
@@ -717,6 +877,7 @@ function initHero3D(signal: AbortSignal) {
         if (nextBtn) nextBtn.hidden = count < 2;
       },
     });
+    intro?.car(car);
     nextBtn?.addEventListener('click', () => car.next(), { signal });
     addEventListener(
       'keydown',
@@ -764,7 +925,8 @@ function init() {
   initContact(signal);
   initScrollspy(signal);
   initSmoothAnchors(signal);
-  initHero3D(signal);
+  initStage(signal);
+  initModeSwitch(signal);
   // nice-to-haves: wait until the browser is idle so they don't compete with loading
   const later = () => {
     if (signal.aborted) return;

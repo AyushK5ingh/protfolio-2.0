@@ -71,6 +71,13 @@ const jsonLd = {
           } catch (_) {}
           doc.documentElement.dataset.theme = dark ? 'dark' : 'light';
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('fx');
+          // Version: 'lite' (optimised, no 3D cars) or 'full'. Unchosen on the home page → the gate.
+          try {
+            const mode = sessionStorage.getItem('mode');
+            if (mode) doc.documentElement.dataset.mode = mode;
+            if (doc === document && location.pathname === '/' && (!mode || sessionStorage.getItem('intro-next')))
+              doc.documentElement.classList.add('gate-on');
+          } catch (_) {}
         };
         apply(document);
         if (!window.__themeHooked) {

@@ -23,6 +23,7 @@ const built = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 's
     <p class="mono colophon">
       Set in Newsreader &amp; IBM Plex Mono. Built with Astro. Last build {built}.
       <button class="kbd-hint" type="button" data-open-shortcuts>Press <kbd>?</kbd> for shortcuts</button>
+      <button class="mode-switch" type="button" hidden></button>
       <span class="car-credit-line" hidden>3D car: <span class="car-credit"></span></span>
     </p>
   </div>
@@ -41,6 +42,19 @@ const built = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 's
     gap: 1rem 3rem;
     padding-block: 1.75rem 2.5rem;
     align-items: baseline;
+  }
+  .mode-switch {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .mode-switch[hidden] {
+    display: none;
   }
   .car-credit-line {
     display: block;
