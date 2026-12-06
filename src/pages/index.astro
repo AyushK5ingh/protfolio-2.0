@@ -9,6 +9,11 @@ import AboutSection from '../components/AboutSection.astro';
 import { profile, now, ticker, experience, featured, otherProjects, pullRequests, openPullRequests, fccAllMerged } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
+// margin streams (optimised version): each section's own keywords
+const uniq = (xs: string[]) => [...new Set(xs)];
+const workStream = uniq(experience.flatMap((r) => r.stack));
+const projectStream = uniq([...featured, ...otherProjects].flatMap((p) => p.stack));
+const ossStream = [...pullRequests, ...openPullRequests].map((p) => `${p.repo.split('/')[0]}#${p.number}`);
 const orgs = [...new Set(pullRequests.map((p) => p.repo.split('/')[0].replace(/^fCC$/, 'freeCodeCamp')))];
 const fmtDate = (d: string) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -115,15 +120,15 @@ const fmtDate = (d: string) =>
     </div>
   </section>
 
-  <Section id="work" num="01" label="Work" title="Where I’ve shipped, and what changed because of it.">
+  <Section id="work" num="01" label="Work" stat={{ value: '99.6%', label: 'recall at Nestlé India, with zero labels' }} stream={workStream} title="Where I’ve shipped, and what changed because of it.">
     <Ledger roles={experience} />
   </Section>
 
-  <Section id="projects" num="02" label="Projects" title="AI products I’ve built end to end.">
+  <Section id="projects" num="02" label="Projects" stat={{ value: String(featured.length + otherProjects.length), label: 'products built end to end' }} stream={projectStream} title="AI products I’ve built end to end.">
     <ProjectIndex featured={featured} others={otherProjects} />
   </Section>
 
-  <Section id="open-source" num="03" label="Open source" title="Small fixes in big codebases.">
+  <Section id="open-source" num="03" label="Open source" stat={{ value: String(pullRequests.length), label: `merged PRs · ${openPullRequests.length} in review` }} stream={ossStream} title="Small fixes in big codebases.">
     <p class="lede">
       {pullRequests.length} merged pull requests across {orgs.slice(0, -1).join(', ')} and {orgs.at(-1)}. Lately Go in OpenCost, the CNCF cost monitor for Kubernetes: GPU
       efficiency reporting and the collector’s memory at startup. Before that, curriculum tests, accessibility and a client-side bug in

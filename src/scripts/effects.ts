@@ -814,7 +814,9 @@ function initRail(signal: AbortSignal) {
   const layout = () => {
     const base = main.getBoundingClientRect().top + scrollY;
     const top = (secs[0].querySelector('.margin') ?? secs[0]).getBoundingClientRect().top + scrollY - base;
-    height = Math.max(1, main.offsetHeight - top - 48);
+    // stop at the end of the last labelled section: the spec sheet after it is full-width
+    const last = secs[secs.length - 1].getBoundingClientRect().bottom + scrollY - base;
+    height = Math.max(1, last - top);
     docTop = base + top;
     rail.style.top = `${top}px`;
     rail.style.height = `${height}px`;

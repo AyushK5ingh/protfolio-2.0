@@ -5,14 +5,39 @@ interface Props {
   num: string;
   label: string;
   title?: string;
+  /** optimised version, wide screens: a key figure under the margin label */
+  stat?: { value: string; label: string };
+  /** optimised version, wide screens: keywords drifting up the empty margin */
+  stream?: string[];
 }
-const { id, num, label, title } = Astro.props;
+const { id, num, label, title, stat, stream } = Astro.props;
 ---
 
 <section id={id} class="section" aria-labelledby={`${id}-h`}>
   <div class="wrap grid">
     <div class="margin">
-      <p class="label"><span class="num">§{num}</span> <span data-scramble>{label}</span></p>
+      <div class="msticky">
+        <p class="label"><span class="num">§{num}</span> <span data-scramble>{label}</span></p>
+        {
+          stat && (
+            <p class="mstat">
+              <span class="mstat-v">{stat.value}</span>
+              <span class="mstat-l">{stat.label}</span>
+            </p>
+          )
+        }
+        {
+          stream && stream.length > 0 && (
+            <div class="mstream" aria-hidden="true">
+              <ul role="list">
+                {[...stream, ...stream].map((w, i) => (
+                  <li class={i % 5 === 2 ? 'hot' : undefined}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )
+        }
+      </div>
     </div>
     <div class="body">
       {title ? <h2 id={`${id}-h`} class="title">{title}</h2> : <h2 id={`${id}-h`} class="visually-hidden">{label}</h2>}
@@ -34,9 +59,84 @@ const { id, num, label, title } = Astro.props;
     border-top: 1px solid var(--rule-strong);
     padding-top: 0.9rem;
   }
-  .margin .label {
+  .msticky {
     position: sticky;
     top: 5rem;
+  }
+  /* key figure + keyword stream: only in the optimised version on wide screens (the full
+     version's car uses this column) */
+  .mstat,
+  .mstream {
+    display: none;
+  }
+  @media (min-width: 1100px) {
+    :global(html[data-mode='lite']) .mstat {
+      display: grid;
+      gap: 0.3rem;
+      margin-top: 1.6rem;
+      max-width: calc(var(--label-col) - 2.6rem);
+    }
+    :global(html[data-mode='lite']) .mstream {
+      display: block;
+      position: relative;
+      margin-top: 1.4rem;
+      height: min(46vh, 380px);
+      max-width: calc(var(--label-col) - 2.6rem);
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 70%, transparent);
+      mask-image: linear-gradient(transparent, #000 18%, #000 70%, transparent);
+    }
+  }
+  .mstat-v {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 1.2rem + 1.6vw, 2.8rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mstat-l {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .mstream ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.7rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    /* the list is doubled, so moving up by half loops seamlessly */
+    animation: mstream-up 38s linear infinite;
+    will-change: transform;
+  }
+  .mstream li {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mstream li::before {
+    content: '› ';
+    color: var(--rule-strong);
+  }
+  .mstream li.hot {
+    color: var(--accent);
+  }
+  @keyframes mstream-up {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mstream ul {
+      animation: none;
+    }
   }
   .num {
     color: var(--accent);

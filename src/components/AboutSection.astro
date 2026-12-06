@@ -4,7 +4,7 @@ import Section from './Section.astro';
 import { profile, education, achievements, certifications, toolbox, experience } from '../data/site';
 ---
 
-<Section id="about" num="04" label="About" title="Hello. I’m Ayush, a software engineer in Bengaluru.">
+<Section id="about" num="04" label="About" stat={{ value: '300+', label: 'DSA problems solved in C++' }} stream={toolbox.flatMap((g) => g.items)} title="Hello. I’m Ayush, a software engineer in Bengaluru.">
   <div class="about-grid">
     <div class="prose bio">
       <p>
@@ -15,11 +15,11 @@ import { profile, education, achievements, certifications, toolbox, experience }
       </p>
       <p>
         Before GoComet I spent four months on Nestlé India’s Data Quality &amp; Governance team, shipping an unsupervised
-        ML system that flags bad data in enterprise datasets with no labeled examples (99.6% recall). You can read
+        ML system that flags bad data in enterprise datasets with no labeled examples (99.6% recall). You can read{" "}
         <a href="/work/anomaly-detection">how that worked</a>.
       </p>
       <p>
-        Outside work I build AI products end to end (<a href="/work/vero">Vero</a> and
+        Outside work I build AI products end to end (<a href="/work/vero">Vero</a> and{" "}
         <a href="/work/echowealth">EchoWealth</a> are the two largest) and contribute fixes to open source projects like
         freeCodeCamp, Meshery and Layer5. I was pre-selected for Google Summer of Code and have solved 300+ problems on
         LeetCode and CodeChef in C++.
