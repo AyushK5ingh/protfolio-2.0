@@ -680,10 +680,13 @@ function introProgress(p: number) {
   if (!introOn()) return;
   const lit = Math.min(5, Math.floor(p * 5 + 1e-6));
   $$('.intro-light').forEach((l, i) => l.classList.toggle('on', i < lit));
+  // one fact at a time: the one belonging to the most recently lit light
+  $$('.intro-fact').forEach((f, i) => f.classList.toggle('on', i === Math.max(0, lit - 1)));
   const pct = $('.intro-pct');
   if (pct) pct.textContent = `${Math.round(p * 100)}%`;
 }
 let introClosing = false;
+const introStart = performance.now();
 function introDone(immediate = false) {
   if (!introOn() || introClosing) return;
   introClosing = true;
@@ -694,12 +697,18 @@ function introDone(immediate = false) {
     dispatchEvent(new Event('intro:done'));
   };
   if (immediate || !el) return finish();
+  // loaded almost instantly (cached): just fade away, no light show
+  if (performance.now() - introStart < 600) {
+    el.classList.add('is-quick');
+    setTimeout(finish, 220);
+    return;
+  }
   introProgress(1);
-  // all five lit… hold… lights out and away we go
-  setTimeout(() => {
+  // all five lit → lights out and away we go (no artificial wait)
+  requestAnimationFrame(() => {
     el.classList.add('is-out');
-    setTimeout(finish, 650);
-  }, 420);
+    setTimeout(finish, 560);
+  });
 }
 function initIntro(signal: AbortSignal) {
   if (!introOn()) return;
@@ -761,7 +770,10 @@ function initHero3D(signal: AbortSignal) {
       onReady: () => introDone(),
       onModel: ({ credit: text, count }) => {
         // textContent: the credit comes from the model file
-        if (credit) credit.textContent = text ? `Model: ${text}.` : '';
+        if (credit) {
+          credit.textContent = text; // textContent: the credit comes from the model file
+          credit.parentElement?.toggleAttribute('hidden', !text);
+        }
         const chassis = $('.car-credit-mirror');
         const name = text.split(' · ')[0];
         if (chassis && name) chassis.textContent = `Chassis: ${name} · Driver: Ayush Kumar Singh`;

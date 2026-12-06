@@ -211,6 +211,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const car = new Group();
   car.position.x = -0.35; // centre the model's length on the origin
   yawG.add(car);
+  const driveG = new Group(); // loaded models live here; animated during car swaps
+  yawG.add(driveG);
 
   const add = (geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, parent: Object3D = car) => {
     track(geo);
@@ -611,7 +613,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const computeAnchors = (obj: Object3D) => {
     // Measure in the car's own frame: put the stage in a neutral pose (a world-space box
     // around a yawed/tilted car is much bigger than the car), then restore it.
-    const saved = { p: stage.position.clone(), s: stage.scale.clone(), tx: tilt.rotation.x, yy: yawG.rotation.y };
+    const saved = { p: stage.position.clone(), s: stage.scale.clone(), tx: tilt.rotation.x, yy: yawG.rotation.y, dx: driveG.position.x };
+    driveG.position.x = 0;
     stage.position.set(0, 0, 0);
     stage.scale.setScalar(1);
     tilt.rotation.x = 0;
@@ -640,6 +643,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     stage.scale.copy(saved.s);
     tilt.rotation.x = saved.tx;
     yawG.rotation.y = saved.yy;
+    driveG.position.x = saved.dx;
     stage.updateMatrixWorld(true);
   };
 
@@ -746,6 +750,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   };
 
   let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0, lastMove = performance.now();
+  let swapBoost = 0; // 0..1 while a car drives out / in
   // While the first model downloads the canvas is invisible: render nothing, so the built-in
   // car's shaders are never compiled unless it is actually needed (no models / load failure).
   let awaitingModel = models.length > 0;
@@ -760,7 +765,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     lastScroll = scrollY;
     if (vel !== 0) lastMove = now;
     const parked = now - lastMove > 2500;
-    speed = lerp(speed, parked ? 0 : 3 + Math.abs(vel) * 0.9, parked ? 0.035 : 0.08);
+    speed = lerp(speed, swapBoost > 0 ? 3 + swapBoost * 14 : parked ? 0 : 3 + Math.abs(vel) * 0.9, parked && !swapBoost ? 0.035 : 0.08);
     steer = lerp(steer, clamp(vel * 0.01, -0.35, 0.35), 0.1);
 
     const target = isFixed() ? poseAt(scrollY) : mobilePose();
@@ -1124,7 +1129,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return built;
   };
   // One car prepared ahead (desktop only), so "Next car" swaps instantly.
-  let preload: { index: number; built: Promise<Built> } | null = null;
+  let preload: { index: number; built: Promise<Built>; start: () => void } | null = null;
   const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const dropPreload = () => {
     if (!preload) return;
@@ -1137,24 +1142,32 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     if (models.length < 2 || !isFixed() || saveData || reduce) return;
     const target = (modelIndex + 1) % models.length;
     if (preload?.index === target) return;
-    // wait until the visitor is idle (parked car, no scrolling) so parsing never competes with motion
+    dropPreload();
+    // download now (network only, it doesn't touch the main thread)…
+    const buf = fetchWithProgress(models[target].url);
+    buf.catch(() => {});
+    // …but parse/build only when the visitor is idle, or immediately if the car is requested
+    let started = false;
+    let resolveB!: (b: Built) => void, rejectB!: (e: unknown) => void;
+    const built = new Promise<Built>((res, rej) => { resolveB = res; rejectB = rej; });
+    built.catch(() => { if (preload?.index === target) preload = null; });
+    const start = () => {
+      if (started) return;
+      started = true;
+      clearTimeout(preloadTimer);
+      buf.then((b) => prepare(target, b)).then(resolveB, rejectB);
+    };
+    preload = { index: target, built, start };
     const tryNow = () => {
-      if (disposed) return;
+      if (disposed || started) return;
       if (performance.now() - lastMove < 2500 || loading) {
         preloadTimer = window.setTimeout(tryNow, 1000);
         return;
       }
-      const run = () => {
-        if (disposed || preload?.index === target) return;
-        dropPreload();
-        const built = prepare(target);
-        built.catch(() => { if (preload?.index === target) preload = null; });
-        preload = { index: target, built };
-      };
-      if ('requestIdleCallback' in window) (window as unknown as { requestIdleCallback: (cb: () => void, o?: object) => void }).requestIdleCallback(run, { timeout: 3000 });
-      else run();
+      if ('requestIdleCallback' in window) (window as unknown as { requestIdleCallback: (cb: () => void, o?: object) => void }).requestIdleCallback(start, { timeout: 3000 });
+      else start();
     };
-    preloadTimer = window.setTimeout(tryNow, 1500);
+    preloadTimer = window.setTimeout(tryNow, 1200);
   };
 
   const showModel = async (index: number, buffer?: Promise<ArrayBuffer>, progress?: (f: number) => void) => {
@@ -1165,7 +1178,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     try {
       let built: Built;
       if (ready && preload) {
-        built = await preload.built; // already downloaded, built and compiled
+        preload.start(); // no-op if it is already built
+        built = await preload.built; // downloaded (and usually built + compiled) ahead of time
         preload = null;
       } else {
         built = await prepare(index, buffer ? await buffer : undefined, progress);
@@ -1173,13 +1187,13 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       if (disposed) return disposeTree(built.root);
 
       if (modelRoot) {
-        yawG.remove(modelRoot);
+        driveG.remove(modelRoot);
         disposeTree(modelRoot);
       }
       modelPaint.length = 0;
       modelPaint.push(...built.paints);
       car.visible = false;
-      yawG.add(built.root);
+      driveG.add(built.root);
       modelRoot = built.root;
       modelIndex = index;
       try { localStorage.setItem('car:last', String(index)); } catch {} // next visit continues the sequence
@@ -1203,9 +1217,45 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   };
 
   // "Next car" goes through the list in order (models.json order) and wraps around
-  const next = () => {
-    if (models.length < 2) return;
-    void showModel((modelIndex + 1) % models.length);
+  const tween = (from: number, to: number, ms: number, ease: (t: number) => number, onStep: (v: number, t: number) => void) =>
+    new Promise<void>((done) => {
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const t = clamp((now - t0) / ms, 0, 1);
+        onStep(lerp(from, to, ease(t)), t);
+        dirty = true;
+        lastMove = now; // keep the render loop awake
+        if (t < 1) requestAnimationFrame(step);
+        else done();
+      };
+      requestAnimationFrame(step);
+    });
+  const easeInCubic = (t: number) => t * t * t;
+  const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+  let swapping = false;
+  const next = async () => {
+    if (models.length < 2 || swapping || loading) return;
+    swapping = true;
+    const target = (modelIndex + 1) % models.length;
+    const away = CAR_LENGTH * 2.6; // far enough to leave the frame at any size
+    try {
+      if (!reduce) {
+        container.classList.add('is-driving');
+        // accelerate out along its own heading (nose = +x)
+        await tween(0, away, 480, easeInCubic, (v, t) => { driveG.position.x = v; swapBoost = t; });
+      }
+      await showModel(target); // instant when preloaded; otherwise loads while off-screen
+      if (!reduce) {
+        driveG.position.x = -away;
+        // the next car arrives from behind and brakes into place
+        await tween(-away, 0, 760, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
+      }
+    } finally {
+      driveG.position.x = 0;
+      swapBoost = 0;
+      container.classList.remove('is-driving');
+      swapping = false;
+    }
   };
 
   resize();

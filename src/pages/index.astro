@@ -5,7 +5,7 @@ import Ledger from '../components/Ledger.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 import Contact from '../components/Contact.astro';
 import Finale from '../components/Finale.astro';
-import { profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
+import { introFacts, profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
 const orgs = [...new Set(pullRequests.map((p) => p.repo))];
@@ -16,10 +16,18 @@ const fmtDate = (d: string) =>
 <Base>
   <div class="intro-screen" role="status" aria-live="polite">
     <div class="intro-inner">
-      <p class="label">AKS-26 · <span>warming up the tyres</span></p>
+      <p class="label intro-who">{profile.name} · {profile.role}</p>
       <div class="intro-gantry" aria-hidden="true">
         {[0, 1, 2, 3, 4].map(() => <span class="intro-light"><i></i><i></i></span>)}
       </div>
+      <ol class="intro-facts" role="list">
+        {introFacts.map((f) => (
+          <li class="intro-fact">
+            <strong>{f.value}</strong>
+            <span>{f.label}</span>
+          </li>
+        ))}
+      </ol>
       <p class="intro-pct mono" aria-label="Loading progress">0%</p>
       <button class="intro-skip" type="button">Skip <kbd>Esc</kbd></button>
     </div>
@@ -72,10 +80,7 @@ const fmtDate = (d: string) =>
       </div>
 
       <div class="hero-3d" role="img" aria-label="3D model of an open-wheel race car that spins and moves as you scroll"></div>
-      <p class="label car-caption">
-        <span class="accent">Fig. 1</span> <span class="car-credit">AKS-26, modelled in three.js.</span>
-        <span class="hint">Scroll to drive<button class="car-next" type="button" hidden>Next car <kbd>n</kbd></button></span>
-      </p>
+      <button class="car-next" type="button" hidden aria-label="Show the next car">Next car <kbd>n</kbd></button>
 
       <aside class="now" aria-labelledby="now-h">
         <h2 id="now-h" class="label"><span data-scramble>Now</span> <span class="muted">· {now.updated}</span></h2>
@@ -245,21 +250,27 @@ const fmtDate = (d: string) =>
     opacity: 1;
   }
   .hero-3d:global(.no-webgl),
-  .hero-3d:global(.no-webgl) + .car-caption {
+  .hero-3d:global(.no-webgl) + .car-next {
     display: none;
   }
   .car-next {
-    margin-left: 0.9rem;
-    font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 0.75rem;
+    position: relative;
+    z-index: 1;
+    font-family: var(--mono);
+    font-size: var(--step--1);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--ink);
-    background: none;
+    background: color-mix(in srgb, var(--paper) 80%, transparent);
     border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    padding: 0.4rem 0.85rem;
     cursor: pointer;
     pointer-events: auto;
+    transition: border-color 0.2s, color 0.2s;
   }
   .car-next:hover {
     border-color: var(--accent);
@@ -270,12 +281,6 @@ const fmtDate = (d: string) =>
   }
   .hero-3d:global(.is-swapping) :global(canvas) {
     opacity: 0.35;
-  }
-  .car-caption {
-    grid-column: 1 / -1;
-    margin-top: 0.5rem;
-    position: relative;
-    z-index: 1;
   }
   @media (min-width: 1100px) {
     .hero-3d {
@@ -295,13 +300,11 @@ const fmtDate = (d: string) =>
       width: min(52%, 660px);
       height: 540px;
     }
-    .car-caption {
+    .car-next {
       position: absolute;
       top: 0;
       right: var(--gutter);
       margin: 0;
-      max-width: 21rem;
-      text-align: right;
     }
   }
   /* keep later sections and the footer above the fixed car */

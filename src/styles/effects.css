@@ -72,6 +72,52 @@ html.intro-active .intro-screen {
   background: #3a1414;
   box-shadow: none;
 }
+.intro-who {
+  color: var(--muted);
+}
+.intro-facts {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  display: grid;
+  width: min(26rem, 90vw);
+  min-height: 4.6rem;
+  text-align: center;
+}
+/* facts are stacked in one cell and crossfade in place */
+.intro-fact {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.45s var(--ease-out),
+    transform 0.45s var(--ease-out);
+}
+.intro-fact.on {
+  opacity: 1;
+  transform: none;
+}
+.intro-fact strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2rem, 1.2rem + 2vw, 2.8rem);
+  line-height: 1;
+  color: var(--accent);
+}
+.intro-fact span {
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.intro-screen.is-quick {
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
 .intro-pct {
   font-size: var(--step--1);
   color: var(--muted);
@@ -549,6 +595,14 @@ html.intro-active .intro-screen {
 .to-top,
 [data-magnetic] {
   transition: transform 0.35s var(--ease-out), background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+/* ---------- Car swap: a touch of motion blur while it drives out / in ---------- */
+.hero-3d canvas {
+  transition: filter 0.25s linear;
+}
+.hero-3d.is-driving canvas {
+  filter: blur(1.2px);
 }
 
 /* ---------- Cover tilt ---------- */
