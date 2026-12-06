@@ -75,12 +75,7 @@ const jsonLd = {
           try {
             const mode = sessionStorage.getItem('mode');
             if (mode) doc.documentElement.dataset.mode = mode;
-            const straight = sessionStorage.getItem('intro-next');
-            if (doc === document && location.pathname === '/' && (!mode || straight)) {
-              doc.documentElement.classList.add('gate-on');
-              // switching up to Full: open on the lights stage, never flash the chooser
-              if (straight) doc.documentElement.classList.add('gate-straight');
-            }
+            if (doc === document && location.pathname === '/' && !mode) doc.documentElement.classList.add('gate-on');
           } catch (_) {}
         };
         apply(document);

@@ -406,6 +406,37 @@ function initContact(signal: AbortSignal) {
   btn?.addEventListener('click', () => copyEmail(btn, status), { signal });
 }
 
+/* Footer contact block: copy email, reveal the phone number on request, live local time. */
+function initReach(signal: AbortSignal) {
+  const copy = $<HTMLButtonElement>('.fc-copy');
+  copy?.addEventListener('click', () => copyEmail(copy, $('.fc-copy-status')), { signal });
+  const phone = $<HTMLButtonElement>('.fc-phone');
+  phone?.addEventListener(
+    'click',
+    () => {
+      // stored reversed + base64 so it isn't sitting in the page for scrapers
+      const num = atob(phone.dataset.p ?? '').split('').reverse().join('');
+      if (!num) return;
+      const pretty = num.replace(/^(\+91)(\d{5})(\d{5})$/, '$1 $2 $3');
+      const a = document.createElement('a');
+      a.className = 'reach-val';
+      a.href = `tel:${num}`;
+      a.textContent = pretty;
+      phone.replaceWith(a);
+      a.focus();
+    },
+    { signal, once: true },
+  );
+  const time = $<HTMLTimeElement>('.fc-time');
+  if (time) {
+    const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: time.dataset.tz, hour: '2-digit', minute: '2-digit', hour12: false });
+    const tick = () => (time.textContent = fmt.format(new Date()));
+    tick();
+    const t = window.setInterval(tick, 30_000);
+    onCleanup(() => clearInterval(t));
+  }
+}
+
 async function copyEmail(btn = $<HTMLButtonElement>('.copy-btn'), status = $('.copy-status')) {
   const email = btn?.dataset.copy ?? document.querySelector<HTMLElement>('[data-email]')?.dataset.email ?? '';
   try {
@@ -675,32 +706,38 @@ const setMode = (m: Mode) => {
   root.dataset.mode = m;
   try { sessionStorage.setItem('mode', m); } catch {}
 };
-/** Loading hooks used while the start lights are up. */
+/** Hooks for a car that waits off-stage and rolls in once loaded. */
 type IntroHooks = { progress: (p: number, label: string) => void; ready: () => void; car: (c: CarHandle) => void };
 
 function initStage(signal: AbortSignal) {
   if (!$('.hero')) return; // only the home page has a stage
   const gate = $('.gate');
-  let introNext = false;
+  let rollIn = false;
   try {
-    introNext = sessionStorage.getItem('intro-next') === 'full';
+    rollIn = sessionStorage.getItem('intro-next') === 'full';
     sessionStorage.removeItem('intro-next');
   } catch {}
-  if (gate && (!getMode() || introNext)) {
+  if (gate && !getMode()) {
     root.classList.add('gate-on');
-    initGate(gate, signal, introNext);
+    initGate(gate, signal);
     return;
   }
   root.classList.remove('gate-on');
   if (getMode() === 'lite') initHeroNet(signal);
+  else if (rollIn) bootCarRollIn(signal);
   else initHero3D(signal);
+}
+
+/** Full version, just chosen: load the car at once, keep it off-stage, roll it in when ready. */
+function bootCarRollIn(signal: AbortSignal) {
+  initHero3D(signal, { progress: () => {}, ready: () => {}, car: (c) => void c.rollIn() });
 }
 
 function initModeSwitch(signal: AbortSignal) {
   const lite = getMode() === 'lite';
   const go = () => {
     if (lite) {
-      // switching up: play the start lights while the car loads
+      // switching up: the car rolls in after the reload
       setMode('full');
       try { sessionStorage.setItem('intro-next', 'full'); } catch {}
     } else setMode('lite');
@@ -722,18 +759,16 @@ function initModeSwitch(signal: AbortSignal) {
   }
 }
 
-function initGate(gate: HTMLElement, signal: AbortSignal, straightToLights: boolean) {
+function initGate(gate: HTMLElement, signal: AbortSignal) {
   let chosen = false;
-  const leave = (onLifted?: () => void) => {
+  const leave = () => {
     // the curtain lifts while the page animates in underneath
     gate.classList.add('is-leaving');
     root.classList.add('intro-go');
     dispatchEvent(new Event('intro:done'));
     setTimeout(() => {
-      root.classList.remove('gate-on', 'gate-straight');
-      gate.classList.remove('is-leaving', 'is-go');
-      delete gate.dataset.step;
-      onLifted?.();
+      root.classList.remove('gate-on');
+      gate.classList.remove('is-leaving');
     }, reduce() ? 0 : 760);
     setTimeout(() => root.classList.remove('intro-go'), 2600);
     initModeSwitch(signal);
@@ -742,10 +777,9 @@ function initGate(gate: HTMLElement, signal: AbortSignal, straightToLights: bool
     if (chosen) return;
     chosen = true;
     setMode(m);
-    if (m === 'lite') {
-      initHeroNet(signal);
-      leave();
-    } else runLights(gate, signal, leave);
+    if (m === 'lite') initHeroNet(signal);
+    else bootCarRollIn(signal);
+    leave();
   };
   gate.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
     b.addEventListener('click', () => choose(b.dataset.mode as Mode), { signal }),
@@ -759,56 +793,7 @@ function initGate(gate: HTMLElement, signal: AbortSignal, straightToLights: bool
     },
     { signal },
   );
-  if (straightToLights) choose('full');
-  else requestAnimationFrame(() => gate.querySelector<HTMLButtonElement>('.gate-opt-full')?.focus({ preventScroll: true }));
-}
-
-/* Start lights driven by real loading: light n needs both its slot in the sequence and that much
-   of the car loaded (the fifth needs the car built, compiled and its textures on the GPU). Then a
-   short random hold, lights out (green) and away we go: the gate lifts and the car rolls in. */
-function runLights(gate: HTMLElement, signal: AbortSignal, leave: (onLifted?: () => void) => void) {
-  gate.dataset.step = 'lights';
-  const lights = Array.from(gate.querySelectorAll<HTMLElement>('.gl-light'));
-  const status = gate.querySelector<HTMLElement>('.gl-status');
-  let progress = 0;
-  let label = 'Starting engine';
-  let ready = false;
-  let car: CarHandle | null = null;
-  initHero3D(signal, {
-    progress: (p, l) => { progress = p; label = l; },
-    ready: () => { ready = true; },
-    car: (c) => { car = c; },
-  });
-  const pace = reduce() ? 0 : 620; // ms between lights at best (F1: one a second)
-  const t0 = performance.now();
-  let lit = 0;
-  let goAt = 0;
-  let out = false;
-  const lightsOut = () => {
-    if (out) return;
-    out = true;
-    lights.forEach((l) => l.classList.add('on'));
-    gate.classList.add('is-go');
-    setTimeout(() => {
-      leave();
-      setTimeout(() => void (car as CarHandle | null)?.rollIn(), 200); // rolls in as the curtain lifts (waits if still loading)
-    }, reduce() ? 0 : 950);
-  };
-  gate.querySelector('.gl-skip')?.addEventListener('click', lightsOut, { signal });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') lightsOut(); }, { signal });
-  const tick = (now: number) => {
-    if (signal.aborted || out) return;
-    const p = ready ? 1 : Math.min(progress, 0.95);
-    while (lit < 5 && now - t0 >= pace * (lit + 1) && (lit < 4 ? p >= (lit + 1) / 5 : ready)) {
-      lights[lit].classList.add('on');
-      lit++;
-    }
-    if (status) status.textContent = ready ? 'Ready' : `${label} · ${Math.round(p * 100)}%`;
-    if (lit === 5 && !goAt) goAt = now + (reduce() ? 0 : 400 + Math.random() * 700);
-    if ((goAt && now >= goAt) || now - t0 > 20000) return lightsOut(); // never trap anyone behind it
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  requestAnimationFrame(() => gate.querySelector<HTMLButtonElement>('.gate-opt-full')?.focus({ preventScroll: true }));
 }
 
 /* Optimised version: a CNN diagram in SVG (no three.js, no models). */
@@ -828,7 +813,7 @@ function initHeroNet(signal: AbortSignal) {
 function initHero3D(signal: AbortSignal, intro?: IntroHooks) {
   const box = $('.hero-3d');
   if (!box) return intro?.ready();
-  // With the start lights up, load at once (the lights are the loading screen). Otherwise, desktop:
+  // A car that should roll in loads at once. Otherwise, desktop:
   // start right after first paint; phones/tablets: only once the visitor scrolls to the car.
   if (intro || matchMedia('(min-width: 1100px)').matches) {
     requestAnimationFrame(() => requestAnimationFrame(() => void boot()));
@@ -932,6 +917,7 @@ function init() {
   initSmoothAnchors(signal);
   initStage(signal);
   initModeSwitch(signal);
+  initReach(signal);
   // nice-to-haves: wait until the browser is idle so they don't compete with loading
   const later = () => {
     if (signal.aborted) return;

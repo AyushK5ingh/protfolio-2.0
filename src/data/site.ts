@@ -9,6 +9,9 @@ export const profile = {
   location: 'Bengaluru, India',
   timezone: 'Asia/Kolkata',
   email: 'ayushks1602@gmail.com',
+  // phone, reversed then base64: not readable in the page source or the repo (scrapers);
+  // the footer decodes it only when a visitor taps 'Show number'
+  phoneEnc: 'NTQ5MTg3Nzk3ODE5Kw==',
   url: 'https://www.ayushk5ingh.tech',
   resume: 'https://drive.google.com/file/d/1_DXBJJjtbSq97SvSdv6LX98GWWdWXGIX/view?usp=drive_link',
   description:

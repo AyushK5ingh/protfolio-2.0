@@ -15,8 +15,7 @@ const fmtDate = (d: string) =>
 ---
 
 <Base>
-  <!-- Version gate (first home visit per session): optimised or full; full plays the start lights
-       while the car loads. Hidden unless html.gate-on. -->
+  <!-- Version gate (first home visit per session): optimised or full. Hidden unless html.gate-on. -->
   <div class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-h">
     <div class="gate-choose">
       <p class="label gate-who">{profile.name} · {profile.role}</p>
@@ -30,18 +29,10 @@ const fmtDate = (d: string) =>
         <button type="button" class="gate-opt gate-opt-full" data-mode="full">
           <span class="label"><span class="num">02</span> Full</span>
           <strong>Race spec</strong>
-          <span class="gate-desc">3D cars that drive as you scroll, studio lighting, start lights. A few MB.</span>
+          <span class="gate-desc">3D cars that drive as you scroll, with studio lighting. A few MB.</span>
         </button>
       </div>
       <p class="gate-note mono">Press <kbd>1</kbd> or <kbd>2</kbd> · switch any time from the footer</p>
-    </div>
-    <div class="gate-lights" aria-live="polite">
-      <div class="gantry" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map(() => <span class="gl-light"><i></i><i></i><i></i><i></i></span>)}
-      </div>
-      <p class="gl-go">Lights out and <em>away we go</em></p>
-      <p class="gl-status mono">Starting engine</p>
-      <button class="gl-skip" type="button">Skip <kbd>Esc</kbd></button>
     </div>
   </div>
 

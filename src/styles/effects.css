@@ -8,7 +8,7 @@
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-/* ---------- Version gate + F1 start lights (first home visit per session) ---------- */
+/* ---------- Version gate (first home visit per session) ---------- */
 .gate {
   display: none;
 }
@@ -24,11 +24,13 @@ html.gate-on .gate {
   padding: var(--gutter);
   background: var(--paper);
 }
+.gate {
+  transition: transform 0.75s cubic-bezier(0.7, 0, 0.3, 1);
+}
 .gate.is-leaving {
   transform: translateY(-100%);
 }
-.gate-choose,
-.gate-lights {
+.gate-choose {
   position: relative;
   z-index: 1;
   grid-area: 1 / 1;
@@ -43,24 +45,6 @@ html.gate-on .gate {
   gap: 1.2rem;
   width: min(46rem, 100%);
   animation: gate-in 0.5s 0.1s both;
-}
-.gate-lights {
-  gap: 1.4rem;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(10px);
-}
-.gate[data-step='lights'] .gate-choose,
-html.gate-straight .gate .gate-choose {
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-10px);
-}
-.gate[data-step='lights'] .gate-lights,
-html.gate-straight .gate .gate-lights {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
 }
 @keyframes gate-in {
   from {
@@ -133,196 +117,6 @@ html.gate-straight .gate .gate-lights {
   .gate-options {
     grid-template-columns: 1fr;
   }
-}
-
-/* Start lights. The stage dims to near-black; five light units hang from a gantry beam. Each unit
-   has four lenses; as on a real F1 gantry only the lower pair lights red, one unit at a time.
-   At "lights out" every lens turns green. */
-.gate {
-  transition:
-    transform 0.75s cubic-bezier(0.7, 0, 0.3, 1),
-    background-color 0.5s ease;
-}
-html.gate-on .gate[data-step='lights'],
-html.gate-on.gate-straight .gate {
-  background-color: #08080a;
-}
-.gate[data-step='lights']::before,
-html.gate-straight .gate::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(60% 45% at 50% 42%, rgb(255 255 255 / 0.05), transparent 70%),
-    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.6));
-}
-.gate.is-go[data-step='lights']::before,
-html.gate-straight .gate.is-go::before {
-  background:
-    radial-gradient(55% 40% at 50% 40%, rgb(25 224 90 / 0.1), transparent 70%),
-    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.6));
-}
-.gantry {
-  position: relative;
-  display: flex;
-  gap: clamp(0.7rem, 2.2vw, 1.4rem);
-  padding-top: 1.6rem;
-}
-/* the beam the units hang from, with a bolt plate above each unit */
-.gantry::before {
-  content: '';
-  position: absolute;
-  left: -2.5rem;
-  right: -2.5rem;
-  top: 0;
-  height: 0.75rem;
-  border-radius: 2px;
-  background: linear-gradient(#34343a, #1c1c20 60%, #121214);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.06) inset,
-    0 8px 18px rgb(0 0 0 / 0.6);
-}
-.gl-light {
-  position: relative;
-  display: grid;
-  gap: clamp(0.45rem, 1.1vw, 0.7rem);
-  padding: clamp(0.5rem, 1.2vw, 0.75rem);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #232327 0%, #17171a 55%, #111113 100%);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.07) inset,
-    0 -1px 0 rgb(0 0 0 / 0.6) inset,
-    0 18px 36px -12px rgb(0 0 0 / 0.85);
-}
-.gl-light::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -1rem;
-  width: 38%;
-  height: 1rem;
-  transform: translateX(-50%);
-  background: linear-gradient(90deg, #1a1a1d, #2a2a2f 50%, #1a1a1d);
-}
-.gl-light i {
-  position: relative;
-  display: block;
-  width: clamp(2rem, 5.2vw, 3.1rem);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  /* unlit lens: dark tinted glass in a black bezel */
-  background: radial-gradient(circle at 50% 55%, #2a0b0a 0%, #160504 60%, #0b0303 100%);
-  box-shadow:
-    0 0 0 3px #0a0a0b,
-    0 0 0 4px rgb(255 255 255 / 0.05),
-    inset 0 3px 6px rgb(0 0 0 / 0.85);
-  transition:
-    background 70ms linear,
-    box-shadow 70ms linear,
-    transform 160ms cubic-bezier(0.2, 2.2, 0.4, 1);
-}
-/* glass highlight */
-.gl-light i::after {
-  content: '';
-  position: absolute;
-  left: 22%;
-  top: 14%;
-  width: 34%;
-  height: 22%;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.1);
-  filter: blur(1px);
-}
-.gl-light.on i:nth-child(n + 3) {
-  background: radial-gradient(circle at 50% 45%, #fff1ea 0%, #ff6a55 16%, #ff2418 38%, #b80d07 72%, #5a0402 100%);
-  box-shadow:
-    0 0 0 3px #0a0a0b,
-    0 0 0 4px rgb(255 60 40 / 0.25),
-    inset 0 -4px 8px rgb(0 0 0 / 0.35),
-    0 0 26px 6px rgb(255 36 24 / 0.45),
-    0 0 70px 10px rgb(255 36 24 / 0.18);
-  animation: lamp-on 180ms ease-out;
-}
-.gate.is-go .gl-light i {
-  background: radial-gradient(circle at 50% 45%, #effff3 0%, #6dff9a 16%, #19e05a 40%, #0a8a33 74%, #033d15 100%);
-  box-shadow:
-    0 0 0 3px #0a0a0b,
-    0 0 0 4px rgb(25 224 90 / 0.25),
-    inset 0 -4px 8px rgb(0 0 0 / 0.3),
-    0 0 26px 6px rgb(25 224 90 / 0.4),
-    0 0 70px 10px rgb(25 224 90 / 0.15);
-  animation: none;
-}
-@keyframes lamp-on {
-  0% {
-    filter: brightness(2.2);
-    transform: scale(0.94);
-  }
-  100% {
-    filter: none;
-    transform: none;
-  }
-}
-.gl-go {
-  font-family: var(--serif);
-  font-weight: 380;
-  font-size: clamp(2rem, 1rem + 3.4vw, 3.8rem);
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-  color: #f5f1ea;
-  grid-row: 2;
-  grid-column: 1;
-  opacity: 0;
-  transform: translateY(14px);
-  transition:
-    opacity 0.3s var(--ease-out),
-    transform 0.5s var(--ease-out);
-}
-.gl-go em {
-  font-style: italic;
-  color: #19e05a;
-}
-.gate.is-go .gl-go {
-  opacity: 1;
-  transform: none;
-}
-.gl-status {
-  grid-row: 2;
-  grid-column: 1;
-  align-self: center;
-  font-size: var(--step--1);
-  letter-spacing: 0.04em;
-  color: rgb(245 241 234 / 0.55);
-  min-height: 1.4em;
-}
-.gate.is-go .gl-status,
-.gate.is-go .gl-skip {
-  opacity: 0;
-}
-.gl-skip {
-  grid-row: 3;
-  font-family: var(--mono);
-  font-size: var(--step--1);
-  background: none;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  color: rgb(245 241 234 / 0.6);
-  padding: 0.35rem 0.8rem;
-  border-radius: 2px;
-  cursor: pointer;
-  transition:
-    opacity 0.2s,
-    color 0.15s,
-    border-color 0.15s;
-}
-.gl-skip kbd {
-  background: rgb(255 255 255 / 0.08);
-  color: inherit;
-  border-color: rgb(255 255 255 / 0.12);
-}
-.gl-skip:hover {
-  color: #f5f1ea;
-  border-color: rgb(255 255 255 / 0.5);
 }
 
 /* Page entrance as the gate lifts: header drops in, hero pieces rise in sequence */
