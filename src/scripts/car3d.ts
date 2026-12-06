@@ -77,6 +77,8 @@ export type ModelSpec = {
   credit?: string;
   /** brightness for this model (tone-mapping exposure), default 1 */
   exposure?: number;
+  /** fixed body colour (e.g. "#16171a") for models whose paint did not survive export */
+  paint?: string;
 };
 type Opts = {
   reduce: boolean;
@@ -767,6 +769,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const names: string[] = [];
     for (let p: Object3D | null = o; p && names.length < 3; p = p.parent) {
       if (WRAPPER.test(p.name)) break;
+      // a node holding lots of children is a category/container (e.g. the car root), not a part name
+      if (p !== o && p.children.length > 12) continue;
       if (p.name && !GENERIC.test(p.name)) names.push(p.name);
     }
     return names;
@@ -776,7 +780,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const near = nearNames(mesh).join(' ');
     if (/steering/i.test(near)) return false;
     if (near) return /tire|tyre|wheel|rim/i.test(near);
-    return /tire|tyre|wheel|rim/i.test(matNames(mesh));
+    return /tire|tyre|wheel|rim|rubber|brake.?disc/i.test(matNames(mesh));
   };
   const pathNames = (o: Object3D) => {
     const names: string[] = [];
@@ -921,15 +925,16 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       const seeThrough = (mat0.transparent && mat0.opacity < 0.6) || (mat0.transmission ?? 0) > 0.3;
       mesh.castShadow = r > shadowMinRadius && !seeThrough;
       if (hideRe.test(matNames(mesh)) || hideRe.test(pathNames(mesh))) mesh.visible = false;
-      if (spec.recolor) {
+      if (spec.recolor || spec.paint) {
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
           const sm = m as MeshStandardMaterial;
           if (/paint|body/i.test(sm.name) && !paints.includes(sm)) {
             sm.map = null;
             sm.metalness = 0.45;
             sm.roughness = 0.35;
+            if (spec.paint) sm.color.set(spec.paint); // fixed colour: not themed
+            else paints.push(sm); // themed: follows the site accent
             sm.needsUpdate = true;
-            paints.push(sm);
           }
         });
       }
@@ -952,7 +957,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
           const mesh = o as Mesh;
           if (!mesh.isMesh || !mesh.visible) return;
           const n = matNames(mesh);
-          parts.push({ mesh, fixed: /^(brake|brembo)$/i.test(n) || /caliper/i.test(n), tyre: /tire|tyre/i.test(n) });
+          parts.push({ mesh, fixed: /^(brakes?|brembo)$/i.test(n) || /caliper/i.test(n), tyre: /tire|tyre|rubber/i.test(n) });
         });
         if (parts.length) groups.push(parts);
       }
@@ -979,7 +984,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         }
         const k = (p.x > 0 ? 'F' : 'R') + (p.z > 0 ? 'L' : 'R');
         if (!corners.has(k)) corners.set(k, []);
-        corners.get(k)!.push({ mesh, fixed: fixedRe.test(label), tyre: /tire|tyre|rubber/i.test(label) });
+        corners.get(k)!.push({ mesh, fixed: fixedRe.test(label), tyre: /tire|tyre|rubber|rim/i.test(label) });
       });
       corners.forEach((parts) => groups.push(parts));
     }
@@ -1012,9 +1017,21 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     for (const parts of groups) {
       const spinning = parts.filter((p) => !p.fixed);
       if (!spinning.length) continue;
-      // pivot on the biggest tyre-like piece (the tyre itself), falling back to the biggest piece
-      const tyres = spinning.filter((p) => p.tyre);
-      const ref = (tyres.length ? tyres : spinning).reduce((a, c) => (sizeOf(c.mesh) > sizeOf(a.mesh) ? c : a)).mesh;
+      // Pivot: the biggest rim piece if there is one (rims only exist on wheels), else the biggest
+      // tyre piece, else the biggest piece. Tyre and rim share the axle, so either is right.
+      const label = (pt: Part) => nearNames(pt.mesh).join(' ') + ' ' + matNames(pt.mesh);
+      const rims = spinning.filter((pt) => /rims?|rim[_ .-]/i.test(label(pt)) && !/logo/i.test(label(pt)));
+      const tyres = spinning.filter((pt) => pt.tyre);
+      const pool = rims.length ? rims : tyres.length ? tyres : spinning;
+      const ref = pool.reduce((a, c) => (sizeOf(c.mesh) > sizeOf(a.mesh) ? c : a)).mesh;
+      // Safety net: anything far from the pivot is not part of this wheel (e.g. door seals that
+      // share a "Rubber" material with the tyres); leave it on the body.
+      const pivotW = centerOf(ref);
+      const reach = sizeOf(ref) * 0.75;
+      const near = (pt: Part) => centerOf(pt.mesh).distanceTo(pivotW) < reach;
+      for (let i = parts.length - 1; i >= 0; i--) if (!near(parts[i])) parts.splice(i, 1);
+      spinning.splice(0, spinning.length, ...spinning.filter(near));
+      if (!spinning.length) continue;
       const steer = new Group();
       steer.position.copy(root.worldToLocal(centerOf(ref)));
       root.add(steer);

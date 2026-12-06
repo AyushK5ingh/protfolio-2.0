@@ -8,7 +8,8 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "car:add": "node scripts/add-car.mjs"
+    "car:add": "node scripts/add-car.mjs",
+    "car:blend": "node scripts/blend-to-car.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

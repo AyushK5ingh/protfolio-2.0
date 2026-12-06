@@ -29,11 +29,12 @@ Each run optimises the file into a desktop version and a lighter `.mobile.glb` (
 `public/local/models.json` and points `.env.local` at that list. Rebuild to see it. One model is picked at random per
 visit; the "Next car" button or the `n` key swaps live.
 
-Per-model tweaks can also be edited by hand in `public/local/models.json`: `"exposure": 1.15` brightens a dark car, `"credit"` overrides the caption.
+Per-model tweaks can also be edited by hand in `public/local/models.json`: `"exposure": 1.15` brightens a dark car, `"paint": "#16171a"` sets a fixed body colour, `"credit"` overrides the caption.
 On load, mis-converted materials are cleaned up automatically (non-metal parts marked metallic, dimmed paint), so most models need no tweaks.
 
-Accepted input: `.glb` or `.gltf` (unzip first). `.blend` needs exporting from Blender (File → Export → glTF 2.0, .glb);
-`.fbx`/`.obj` are best converted in Blender the same way.
+Accepted input: `.glb` or `.gltf` (unzip first). For `.blend` files use `npm run car:blend -- file.blend --name slug`
+(needs Blender installed): it converts custom shader groups to exportable materials, groups wheel parts, merges static
+parts per material and exports, then runs car:add. `.fbx`/`.obj`: import into Blender, save as .blend, then car:blend.
 
 `public/local/` and `.env.local` are gitignored, so a git-based deploy always ships the built-in car.
 Only publish models whose licence allows it. The caption shows each model's embedded credit automatically.
