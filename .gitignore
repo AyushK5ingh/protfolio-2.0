@@ -7,3 +7,6 @@ dist/
 
 # Local-only assets (e.g. models with licences that don't allow publishing)
 public/local/
+
+# private working notes: never committed
+PLAN.md

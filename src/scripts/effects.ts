@@ -968,7 +968,7 @@ function greet() {
   if (greeted) return;
   greeted = true;
   console.log(
-    '%cHi, you opened the console.%c\nThis site is Astro + hand-written CSS. Press ? on the page for keyboard shortcuts.\nSource notes in PLAN.md. Say hello: ayushks1602@gmail.com',
+    '%cHi, you opened the console.%c\nThis site is Astro + hand-written CSS. Press ? on the page for keyboard shortcuts.\nSay hello:ayushks1602@gmail.com',
     'font: 600 14px Georgia, serif; color: #b5390b',
     'font: 12px ui-monospace, monospace',
   );
