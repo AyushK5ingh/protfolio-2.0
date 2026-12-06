@@ -335,6 +335,17 @@ function initHoverPreview(signal: AbortSignal) {
   const items = $$('[data-preview]');
   if (!box || !img || !items.length || !finePointer.matches || reduce()) return;
 
+  // fetch and decode every preview up front (this runs at idle), so neither a first hover nor a
+  // row passing under the pointer while scrolling has to load or decode an image mid-animation
+  const warm = [...new Set(items.map((it) => it.dataset.preview).filter(Boolean))].map((src) => {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = src!;
+    im.decode().catch(() => {});
+    return im;
+  });
+  onCleanup(() => warm.splice(0));
+
   let x = 0, y = 0, cx = 0, cy = 0, vx = 0, raf = 0, active = false;
   const loop = () => {
     const nx = lerp(cx, x, 0.14);

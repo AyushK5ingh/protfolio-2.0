@@ -175,19 +175,18 @@ html.intro-go .hero-net {
 }
 
 /* ---------- Scroll reveal ---------- */
+/* opacity + transform only: both run on the GPU. (A blur filter here repainted every revealed
+   block on every frame the first time it scrolled in: up to 600 ms stalls.) */
 .fx [data-reveal] {
   opacity: 0;
   transform: translate3d(0, 28px, 0);
-  filter: blur(4px);
   transition:
     opacity 0.9s var(--ease-out) var(--d, 0ms),
-    transform 0.9s var(--ease-out) var(--d, 0ms),
-    filter 0.9s var(--ease-out) var(--d, 0ms);
+    transform 0.9s var(--ease-out) var(--d, 0ms);
 }
 .fx [data-reveal].is-in {
   opacity: 1;
   transform: none;
-  filter: none;
 }
 /* variants */
 .fx .others tbody tr[data-reveal],
