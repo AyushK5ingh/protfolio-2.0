@@ -1,0 +1,132 @@
+---
+// Full "About" on the home page (one-page site): background, education, recognition, toolbox.
+import Section from './Section.astro';
+import { profile, education, achievements, certifications, toolbox, experience } from '../data/site';
+---
+
+<Section id="about" num="04" label="About" title="Hello. I’m Ayush, a software engineer in Bengaluru.">
+  <div class="about-grid">
+    <div class="prose bio">
+      <p>
+        I’m a software development engineer intern at {experience[0].company}, on the engineering team behind an AI
+        logistics platform. I build AI tooling and full-stack features: an LLM code reviewer on the Anthropic API that
+        checks every pull request, Claude Code automation that takes work from a spreadsheet to a pull request, and
+        features on the platform that tracks every build. 205+ commits and 40k+ lines since August.
+      </p>
+      <p>
+        Before GoComet I spent four months on Nestlé India’s Data Quality &amp; Governance team, shipping an unsupervised
+        ML system that flags bad data in enterprise datasets with no labeled examples (99.6% recall). You can read
+        <a href="/work/anomaly-detection">how that worked</a>.
+      </p>
+      <p>
+        Outside work I build AI products end to end (<a href="/work/vero">Vero</a> and
+        <a href="/work/echowealth">EchoWealth</a> are the two largest) and contribute fixes to open source projects like
+        freeCodeCamp, Meshery and Layer5. I was pre-selected for Google Summer of Code and have solved 300+ problems on
+        LeetCode and CodeChef in C++.
+      </p>
+    </div>
+
+    <div class="facts">
+      <section aria-labelledby="edu-h">
+        <h3 id="edu-h" class="label sub">Education</h3>
+        <p class="edu-school">{education.school}</p>
+        <p>{education.degree} · {education.university}</p>
+        <p class="mono muted small">{education.start} – {education.end} · {education.place}</p>
+        <p class="mono muted small">Coursework: {education.coursework.join(', ')}</p>
+      </section>
+
+      <section aria-labelledby="ach-h">
+        <h3 id="ach-h" class="label sub">Achievements</h3>
+        <ul role="list" class="plain">{achievements.map((a) => <li>{a}</li>)}</ul>
+      </section>
+
+      <section aria-labelledby="cert-h">
+        <h3 id="cert-h" class="label sub">Certifications</h3>
+        <ul role="list" class="plain">{certifications.map((c) => <li>{c}</li>)}</ul>
+      </section>
+    </div>
+  </div>
+
+  <section class="toolbox" aria-labelledby="tool-h">
+    <h3 id="tool-h" class="label sub">Toolbox</h3>
+    <p class="intro muted">The tools I use, grouped. No percentages: I’d rather show the work.</p>
+    <dl class="tools">
+      {
+        toolbox.map((t) => (
+          <div>
+            <dt class="label">{t.group}</dt>
+            <dd>{t.items.join(', ')}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="resume">
+      <a class="arrow" data-ext href={profile.resume} target="_blank" rel="noopener">Full résumé</a>
+    </p>
+  </section>
+</Section>
+
+<style>
+  .about-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+    align-items: start;
+  }
+  .bio p {
+    font-size: var(--step-0);
+  }
+  .facts {
+    display: grid;
+    gap: 2rem;
+  }
+  .sub {
+    margin-bottom: 0.7rem;
+  }
+  .edu-school {
+    font-size: var(--step-1);
+    margin-bottom: 0.2rem;
+  }
+  .small {
+    font-size: var(--step--1);
+    margin-top: 0.4rem;
+  }
+  .plain li {
+    padding-block: 0.55rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .plain li:first-child {
+    border-top: 1px solid var(--rule);
+  }
+  .toolbox {
+    margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  }
+  .intro {
+    margin-bottom: 1.2rem;
+  }
+  .tools > div {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    gap: 1rem;
+    padding-block: 0.7rem;
+    border-bottom: 1px solid var(--rule);
+    align-items: baseline;
+  }
+  .tools > div:first-child {
+    border-top: 1px solid var(--rule-strong);
+  }
+  .resume {
+    margin-top: 1.5rem;
+  }
+  @media (max-width: 900px) {
+    .about-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 760px) {
+    .tools > div {
+      grid-template-columns: 1fr;
+      gap: 0.2rem;
+    }
+  }
+</style>

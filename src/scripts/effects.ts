@@ -579,7 +579,7 @@ function initShortcuts(signal: AbortSignal) {
     } else if (k === 'g') {
       gPressed = Date.now();
     } else if (gPressed && Date.now() - gPressed < 800) {
-      const routes: Record<string, string> = { h: '/', a: '/about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#contact' };
+      const routes: Record<string, string> = { h: '/', a: '/#about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#contact' };
       gPressed = 0;
       if (routes[k]) location.href = routes[k];
     }
@@ -657,21 +657,12 @@ async function loadModelList(): Promise<ModelSpec[]> {
 }
 
 /* Which model to show first. Data-saver / 2G: none (built-in car, zero download).
-   Phones and tablets: the smallest file. Desktop: the next car in order after the one seen last. */
+   Otherwise always the first car in models.json (the default car); "Next car" steps through the rest. */
 function pickModel(models: ModelSpec[]): number {
   if (!models.length) return -1;
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '')) return -1;
-  let last = -1;
-  try { last = Number(localStorage.getItem('car:last') ?? -1); } catch {}
-  let pick: number;
-  if (innerWidth < 1100) {
-    const size = (m: ModelSpec) => m.mobileBytes ?? m.bytes ?? Infinity;
-    pick = models.reduce((best, m, i) => (size(m) < size(models[best]) ? i : best), 0);
-  } else {
-    pick = last >= 0 && last < models.length ? (last + 1) % models.length : 0;
-  }
-  return pick;
+  return 0;
 }
 
 /* ---------- intro: F1 start lights driven by real load progress ---------- */

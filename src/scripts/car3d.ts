@@ -27,6 +27,7 @@ import {
   DirectionalLight,
   DoubleSide,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   HemisphereLight,
   Material,
@@ -873,6 +874,65 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return [title, extras.author ? 'by ' + strip(extras.author) : '', lic].filter(Boolean).join(' · ');
   };
 
+  /* Procedural hexagonal grille texture, for grilles whose pattern was a Blender shader (lost in export). */
+  let hexTex: CanvasTexture | null = null;
+  const hexTexture = () => {
+    if (hexTex) return hexTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#050505';
+    g.fillRect(0, 0, 128, 128);
+    const r = 15, h = Math.sqrt(3) * r; // flat-topped hexes tiling a 128px square (approx.)
+    const hex = (cx: number, cy: number) => {
+      g.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI / 3) * k;
+        g.lineTo(cx + (r - 2.2) * Math.cos(a), cy + (r - 2.2) * Math.sin(a));
+      }
+      g.closePath();
+      const grad = g.createLinearGradient(cx, cy - r, cx, cy + r);
+      grad.addColorStop(0, '#3b3b3e');
+      grad.addColorStop(1, '#141416');
+      g.fillStyle = grad;
+      g.fill();
+    };
+    for (let x = -r; x < 128 + r; x += r * 1.5) {
+      const col = Math.round((x + r) / (r * 1.5));
+      for (let y = -h; y < 128 + h; y += h) hex(x, y + (col % 2 ? h / 2 : 0));
+    }
+    hexTex = track(new CanvasTexture(c));
+    hexTex.colorSpace = SRGBColorSpace;
+    hexTex.wrapS = hexTex.wrapT = RepeatWrapping;
+    hexTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return hexTex;
+  };
+  const applyHexGrille = (mesh: Mesh, mat: MeshStandardMaterial) => {
+    const geo = mesh.geometry;
+    if (!geo.attributes.uv) {
+      // planar UVs on the grille's two largest axes, ~2.5 cm cells in model units (metres for most exports)
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox!;
+      const size = bb.getSize(new Vector3());
+      const axes = (['x', 'y', 'z'] as const).slice().sort((a, b) => size[b] - size[a]).slice(0, 2);
+      const scale = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
+      const pos = geo.attributes.position;
+      const uv = new Float32Array(pos.count * 2);
+      const getters = { x: (i: number) => pos.getX(i), y: (i: number) => pos.getY(i), z: (i: number) => pos.getZ(i) };
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = (getters[axes[0]](i) * scale) / 0.025;
+        uv[i * 2 + 1] = (getters[axes[1]](i) * scale) / 0.025;
+      }
+      geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    }
+    mat.map = hexTexture();
+    mat.color.set(0xffffff);
+    mat.metalness = 0.85;
+    mat.roughness = 0.35;
+    mat.needsUpdate = true;
+  };
+
   const buildModel = async (spec: ModelSpec, buffer?: ArrayBuffer, progress?: (f: number) => void) => {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
@@ -955,6 +1015,29 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         fixed.add(sm);
         const name = sm.name || '';
         const authored = !!sm.metalnessMap;
+        const phys = sm as MeshStandardMaterial & { transmission?: number };
+        // Real-glass "transmission" needs an extra full-scene render every frame and reads poorly at this
+        // size: use plain transparency instead (tinted lenses keep their colour over the lamps behind).
+        if ((phys.transmission ?? 0) > 0) {
+          phys.transmission = 0;
+          sm.transparent = true;
+          sm.opacity = Math.min(sm.opacity, 0.45);
+          sm.depthWrite = false;
+        }
+        // Glass that exported as an opaque default material (no colour, metallic=1) hides everything
+        // behind it, e.g. headlight internals: make it clear glass.
+        if (/glass|lens/i.test(name) && !sm.transparent && !sm.map) {
+          sm.transparent = true;
+          sm.opacity = 0.12;
+          sm.metalness = 0;
+          sm.roughness = 0.04;
+          sm.color.set(0xffffff);
+          sm.depthWrite = false;
+        }
+        // Lamps: make sure they glow
+        if (/light|lamp|drl|ghost|led/i.test(name) && sm.emissive && sm.emissive.getHex() !== 0) {
+          sm.emissiveIntensity = Math.max(sm.emissiveIntensity, 2.5);
+        }
         if (/paint|body|livery/i.test(name)) {
           if (!authored) sm.metalness = Math.min(sm.metalness, 0.3);
           // a grey multiplier on a painted texture just dims the livery
@@ -990,6 +1073,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
       const r = (mesh.geometry.boundingSphere?.radius ?? 0) * mesh.matrixWorld.getMaxScaleOnAxis();
       const mat0 = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as MeshStandardMaterial & { transmission?: number };
+      if (/hex|grill|grille/i.test(mat0.name) && !mat0.map) applyHexGrille(mesh, mat0);
       // invisible helper geometry (opacity 0) would still cast a solid shadow: drop it entirely
       if (mat0.transparent && mat0.opacity < 0.02) mesh.visible = false;
       // glass and other see-through parts don't throw solid shadows
@@ -1142,6 +1226,9 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     if (models.length < 2 || !isFixed() || saveData || reduce) return;
     const target = (modelIndex + 1) % models.length;
     if (preload?.index === target) return;
+    preloadTarget(target);
+  };
+  const preloadTarget = (target: number) => {
     dropPreload();
     // download now (network only, it doesn't touch the main thread)…
     const buf = fetchWithProgress(models[target].url);
@@ -1230,30 +1317,36 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       };
       requestAnimationFrame(step);
     });
-  const easeInCubic = (t: number) => t * t * t;
+  const easeInQuad = (t: number) => t * t;
   const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
   let swapping = false;
   const next = async () => {
     if (models.length < 2 || swapping || loading) return;
     swapping = true;
     const target = (modelIndex + 1) % models.length;
-    const away = CAR_LENGTH * 2.6; // far enough to leave the frame at any size
+    const away = CAR_LENGTH * 2.4; // far enough to leave the frame at any size
     try {
-      if (!reduce) {
-        container.classList.add('is-driving');
-        // accelerate out along its own heading (nose = +x)
-        await tween(0, away, 480, easeInCubic, (v, t) => { driveG.position.x = v; swapBoost = t; });
+      // 1. Make sure the next car is fully ready BEFORE anything moves (no empty stage).
+      if (preload?.index !== target) preloadTarget(target);
+      preload!.start();
+      container.classList.add('is-loading-next');
+      try {
+        await preload!.built;
+      } finally {
+        container.classList.remove('is-loading-next');
       }
-      await showModel(target); // instant when preloaded; otherwise loads while off-screen
+      // 2. Quick drive-out along its heading, instant swap off-screen, drive-in and brake.
+      if (!reduce) await tween(0, away, 340, easeInQuad, (v, t) => { driveG.position.x = v; swapBoost = t; });
+      await showModel(target); // already built: instant
       if (!reduce) {
         driveG.position.x = -away;
-        // the next car arrives from behind and brakes into place
-        await tween(-away, 0, 760, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
+        await tween(-away, 0, 560, easeOutCubic, (v, t) => { driveG.position.x = v; swapBoost = 1 - t; });
       }
+    } catch (err) {
+      console.warn('[car3d] next car failed:', err);
     } finally {
       driveG.position.x = 0;
       swapBoost = 0;
-      container.classList.remove('is-driving');
       swapping = false;
     }
   };

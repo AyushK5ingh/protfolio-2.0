@@ -5,7 +5,8 @@ import Ledger from '../components/Ledger.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 import Contact from '../components/Contact.astro';
 import Finale from '../components/Finale.astro';
-import { introFacts, profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged, education } from '../data/site';
+import AboutSection from '../components/AboutSection.astro';
+import { introFacts, profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
 const orgs = [...new Set(pullRequests.map((p) => p.repo))];
@@ -147,19 +148,7 @@ const fmtDate = (d: string) =>
     </p>
   </Section>
 
-  <Section id="about" num="04" label="About">
-    <div class="about">
-      <p class="about-big">
-        I graduated from {education.school} in {education.end.split(' ')[1]} with a B.Tech in Information Technology. Most of what I know came
-        from shipping things and having them break.
-      </p>
-      <p>
-        I was pre-selected for Google Summer of Code and have solved 300+ problems on LeetCode and CodeChef in C++. I’m
-        happiest when an idea goes from a prompt in my editor to something real people use in the same week.
-      </p>
-      <a class="arrow" href="/about">More about me, education and toolbox</a>
-    </div>
-  </Section>
+  <AboutSection />
 
   <Contact />
 

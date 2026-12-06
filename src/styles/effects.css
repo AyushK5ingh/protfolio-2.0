@@ -597,12 +597,27 @@ html.intro-active .intro-screen {
   transition: transform 0.35s var(--ease-out), background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
-/* ---------- Car swap: a touch of motion blur while it drives out / in ---------- */
-.hero-3d canvas {
-  transition: filter 0.25s linear;
+/* ---------- Car swap: Next car button shows a loading state while the next car prepares ---------- */
+.hero-3d.is-loading-next + .car-next {
+  pointer-events: none;
+  opacity: 0.7;
 }
-.hero-3d.is-driving canvas {
-  filter: blur(1.2px);
+.hero-3d.is-loading-next + .car-next::after {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.5em;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.05em;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---------- Cover tilt ---------- */
