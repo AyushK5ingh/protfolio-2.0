@@ -759,7 +759,6 @@ function initHero3D(signal: AbortSignal) {
       models: index >= 0 ? models : [],
       initial: index >= 0 && buffer ? { index, buffer } : undefined,
       onReady: () => introDone(),
-      helmetUrl: (import.meta.env.PUBLIC_CAR_HELMET as string | undefined) ?? (index >= 0 ? '/local/helmet.glb' : undefined),
       onModel: ({ credit: text, count }) => {
         // textContent: the credit comes from the model file
         if (credit) {
