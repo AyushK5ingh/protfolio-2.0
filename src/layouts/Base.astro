@@ -9,6 +9,7 @@ import { ClientRouter } from 'astro:transitions';
 import serifFont from '@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2?url';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import ContactDock from '../components/ContactDock.astro';
 import { profile, experience } from '../data/site';
 
 interface Props {
@@ -104,6 +105,7 @@ const jsonLd = {
       <slot />
     </main>
     <Footer />
+    <ContactDock />
 
     <div class="hover-preview" aria-hidden="true"><img alt="" decoding="async" /></div>
     <button class="to-top" type="button" aria-label="Back to top">

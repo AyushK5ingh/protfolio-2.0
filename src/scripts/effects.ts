@@ -437,6 +437,75 @@ function initReach(signal: AbortSignal) {
   }
 }
 
+/* Contact dock: email / phone open a small card with actions; tucks away while the footer's
+   full contact block is on screen. */
+function initDock(signal: AbortSignal) {
+  const dock = $('.dock');
+  if (!dock) return;
+  const pop = dock.querySelector<HTMLElement>('.dock-pop')!;
+  const label = pop.querySelector<HTMLElement>('.dock-pop-label')!;
+  const val = pop.querySelector<HTMLElement>('.dock-pop-val')!;
+  const open = pop.querySelector<HTMLAnchorElement>('[data-act="open"]')!;
+  const copy = pop.querySelector<HTMLButtonElement>('[data-act="copy"]')!;
+  let current: HTMLButtonElement | null = null;
+  let copyText = '';
+  const close = () => {
+    pop.hidden = true;
+    current?.setAttribute('aria-expanded', 'false');
+    current = null;
+  };
+  const show = (btn: HTMLButtonElement) => {
+    if (current === btn) return close();
+    current?.setAttribute('aria-expanded', 'false');
+    current = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    if (btn.dataset.dock === 'email') {
+      const email = btn.dataset.email ?? '';
+      label.textContent = 'Email';
+      val.textContent = email;
+      open.textContent = 'Write';
+      open.href = `mailto:${email}`;
+      copyText = email;
+    } else {
+      // stored reversed + base64 so it isn't sitting in the page for scrapers
+      const num = atob(btn.dataset.p ?? '').split('').reverse().join('');
+      label.textContent = 'Phone';
+      val.textContent = num.replace(/^(\+91)(\d{5})(\d{5})$/, '$1 $2 $3');
+      open.textContent = 'Call';
+      open.href = `tel:${num}`;
+      copyText = num;
+    }
+    // desktop: card beside the button; phones: above the pill (CSS)
+    pop.style.top = `${btn.offsetTop}px`;
+    pop.hidden = false;
+  };
+  dock.querySelectorAll<HTMLButtonElement>('[data-dock]').forEach((b) => b.addEventListener('click', () => show(b), { signal }));
+  copy.addEventListener(
+    'click',
+    async () => {
+      try {
+        await navigator.clipboard.writeText(copyText);
+        toast(`Copied ${copyText}`);
+      } catch {
+        toast('Copy failed: select the text instead');
+      }
+    },
+    { signal },
+  );
+  document.addEventListener('click', (e) => { if (current && !dock.contains(e.target as Node)) close(); }, { signal });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) close(); }, { signal });
+  const reach = $('#reach');
+  if (reach) {
+    const io = new IntersectionObserver((es) => {
+      const visible = es.some((e) => e.isIntersecting);
+      dock.classList.toggle('is-tucked', visible);
+      if (visible) close();
+    }, { threshold: 0.15 });
+    io.observe(reach);
+    onCleanup(() => io.disconnect());
+  }
+}
+
 async function copyEmail(btn = $<HTMLButtonElement>('.copy-btn'), status = $('.copy-status')) {
   const email = btn?.dataset.copy ?? document.querySelector<HTMLElement>('[data-email]')?.dataset.email ?? '';
   try {
@@ -998,6 +1067,7 @@ function init() {
   initStage(signal);
   initModeSwitch(signal);
   initReach(signal);
+  initDock(signal);
   // nice-to-haves: wait until the browser is idle so they don't compete with loading
   const later = () => {
     if (signal.aborted) return;
