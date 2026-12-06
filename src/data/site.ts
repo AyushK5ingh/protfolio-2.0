@@ -28,7 +28,7 @@ export const ticker: { value: string; label: string }[] = [
   { value: '6+', label: 'LLMs orchestrated in one product' },
   { value: '0', label: 'labels needed by my ML detector' },
   { value: '99.6%', label: 'recall on enterprise data' },
-  { value: '10', label: 'open-source PRs merged' },
+  { value: '14', label: 'open-source PRs merged' },
   { value: '300+', label: 'DSA problems in C++' },
   { value: 'GSoC', label: 'pre-selected' },
 ];
@@ -38,7 +38,7 @@ export const now = {
   items: [
     'Building LLM tooling and agent workflows for GoComet’s AI logistics platform.',
     'Shipping AI side projects end to end: agents, sandboxes, multi-model routing.',
-    'Contributing to open source: freeCodeCamp, Layer5 and Meshery so far.',
+    'Contributing to open source: OpenCost (CNCF), freeCodeCamp, Layer5 and Meshery so far.',
   ],
 };
 
@@ -76,6 +76,7 @@ export const experience: Role[] = [
     metrics: [
       { value: '205+', label: 'commits shipped' },
       { value: '40k+', label: 'lines of code' },
+      { value: '2,150+', label: 'nightly runs analysed' },
       { value: '4', label: 'bugs caught pre-release' },
     ],
     stack: ['Anthropic API', 'Claude Code', 'Node.js', 'TypeScript', 'Next.js', 'PostgreSQL', 'GitHub Actions', 'Jenkins', 'Playwright'],
@@ -202,7 +203,27 @@ const fcc = (number: number, title: string, date: string, note?: string): PR => 
 });
 
 // Verified merged via GitHub API on 2026-12-05.
+const oc = (number: number, title: string, date: string, note?: string, repo = 'opencost'): PR => ({
+  repo: repo === 'opencost' ? 'OpenCost' : `OpenCost/${repo.replace('opencost-', '').replace('-chart', '')}`,
+  number,
+  title,
+  date,
+  note,
+  href: `https://github.com/opencost/${repo}/pull/${number}`,
+});
+
 export const pullRequests: PR[] = [
+  oc(4264, 'fix(allocation): report an idle GPU as 0% efficient', '2026-12-04', 'A container charged for a GPU it never used was reported as 100% efficient. Restored the zero-usage check so GPU efficiency follows the same rules as CPU and RAM.'),
+  oc(4257, 'fix(collector): cap the default restore workers at 16', '2026-12-03', 'Follow-up: without a CPU limit the default could reach 96 workers on a big node and bring the startup out-of-memory crash back.'),
+  oc(4245, 'fix(collector): limit the number of WAL restore workers', '2026-12-02', 'The collector held up to 17 decoded snapshots in memory while restoring its write-ahead log at startup. Added a configurable worker limit to cut the memory peak.'),
+  {
+    repo: 'fCC/contribute',
+    number: 1428,
+    title: 'docs: add note for WSL users on installing Playwright build tools',
+    date: '2026-07-10',
+    note: 'Contributor docs: the extra setup step WSL users need before Playwright runs.',
+    href: 'https://github.com/freeCodeCamp/contribute/pull/1428',
+  },
   fcc(67055, 'fix(curriculum): update focus style instructions and add outline test in job application form lab', '2026-05-11', 'The required-field border was hidden behind the browser’s default focus outline. Clarified the user story and added an outline test.'),
   fcc(67044, 'fix(curriculum): repair failing border test in form step 35', '2026-05-04', 'Fixed a broken border test so it validates student submissions correctly.'),
   fcc(67087, 'fix(curriculum): add accessibility concern notes for accesskey in lecture', '2026-04-26', 'Added notes on why the accesskey attribute can hurt accessibility.'),
@@ -227,6 +248,23 @@ export const pullRequests: PR[] = [
     note: 'Wrote the news article on Meshery v1.0’s governance-first launch at KubeCon EU.',
     href: 'https://github.com/layer5io/layer5/pull/7552',
   },
+];
+
+// Open and in review (checked against GitHub on 2026-12-06).
+export const openPullRequests: PR[] = [
+  oc(4275, 'feat(collector): make dcgm-exporter discovery configurable', '2026-12-05'),
+  oc(4273, 'fix(cmd): exit non-zero when cost-model fails to start', '2026-12-05'),
+  oc(4271, 'feat(auth): identify users from a trusted proxy and add GET /me', '2026-12-05'),
+  oc(4268, 'fix(prometheus-source): apply the cluster filter to GPU usage queries', '2026-12-05'),
+  oc(328, 'fix(assets): show real carbon estimates instead of cost × 0.5', '2026-12-05', undefined, 'opencost-ui'),
+  oc(326, 'fix: keep stacked cloud cost bars inside the chart', '2026-12-05', undefined, 'opencost-ui'),
+  oc(325, 'feat: show GPU efficiency in the allocation table', '2026-12-05', undefined, 'opencost-ui'),
+  oc(323, 'ci: run unit tests in Build/Test', '2026-12-05', undefined, 'opencost-ui'),
+  oc(403, 'feat: add opencost.exporter.collectorDataSource.restoreWorkers', '2026-12-02', undefined, 'opencost-helm-chart'),
+  { repo: 'Supabase', number: 54692, title: 'fix(studio): bill all io2 IOPS when estimating a switch to gp3', date: '2026-12-05', href: 'https://github.com/supabase/supabase/pull/54692' },
+  { repo: 'Supabase', number: 54686, title: 'fix(studio): recover the column privileges page after a failed apply', date: '2026-12-05', href: 'https://github.com/supabase/supabase/pull/54686' },
+  { repo: 'Supabase', number: 54685, title: 'fix(studio): keep quoted keyword table names in SQL autocomplete', date: '2026-12-05', href: 'https://github.com/supabase/supabase/pull/54685' },
+  { repo: 'Next.js', number: 89618, title: 'fix(segment-cache): bypass cache for middleware redirect responses', date: '2026-02-07', href: 'https://github.com/vercel/next.js/pull/89618' },
 ];
 
 export const fccAllMerged =
@@ -273,6 +311,6 @@ export const specSheet: { anchor: string; side: 'left' | 'right'; label: string;
   { anchor: 'rearWheel', side: 'left', label: 'Laps', value: '205+ commits · 40k+ lines since Aug 2026' },
   { anchor: 'nose', side: 'right', label: 'Aero package', value: 'Next.js · React · Tailwind CSS' },
   { anchor: 'cockpit', side: 'right', label: 'Pit wall', value: 'Anthropic API · Claude Code · OpenAI API' },
-  { anchor: 'frontWheel', side: 'right', label: 'Podiums', value: '10 open-source PRs merged' },
+  { anchor: 'frontWheel', side: 'right', label: 'Podiums', value: '14 open-source PRs merged · OpenCost, freeCodeCamp' },
 ];
 

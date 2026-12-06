@@ -6,10 +6,10 @@ import ProjectIndex from '../components/ProjectIndex.astro';
 import Contact from '../components/Contact.astro';
 import Finale from '../components/Finale.astro';
 import AboutSection from '../components/AboutSection.astro';
-import { profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged } from '../data/site';
+import { profile, now, ticker, experience, featured, otherProjects, pullRequests, openPullRequests, fccAllMerged } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
-const orgs = [...new Set(pullRequests.map((p) => p.repo))];
+const orgs = [...new Set(pullRequests.map((p) => p.repo.split('/')[0]))];
 const fmtDate = (d: string) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 ---
@@ -131,8 +131,9 @@ const fmtDate = (d: string) =>
 
   <Section id="open-source" num="03" label="Open source" title="Small fixes in big codebases.">
     <p class="lede">
-      {pullRequests.length} merged pull requests across {orgs.slice(0, -1).join(', ')} and {orgs.at(-1)}. Mostly curriculum tests, accessibility and a
-      client-side bug in freeCodeCamp: the kind of work where you read far more code than you write.
+      {pullRequests.length} merged pull requests across {orgs.slice(0, -1).join(', ')} and {orgs.at(-1)}. Lately Go in OpenCost, the CNCF cost monitor for Kubernetes: GPU
+      efficiency reporting and the collector’s memory at startup. Before that, curriculum tests, accessibility and a client-side bug in
+      freeCodeCamp: the kind of work where you read far more code than you write.
     </p>
     <ol role="list" class="prs">
       {
@@ -153,6 +154,22 @@ const fmtDate = (d: string) =>
         ))
       }
     </ol>
+    <h3 class="label prs-open-h">In review <span class="muted">· {openPullRequests.length} open</span></h3>
+    <ul role="list" class="prs-open">
+      {
+        openPullRequests.map((pr) => (
+          <li>
+            <a href={pr.href} target="_blank" rel="noopener">
+              <span class="pr-ref mono">
+                {pr.repo}
+                <span class="muted">#{pr.number}</span>
+              </span>
+              <span class="pr-title">{pr.title}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
     <p class="prs-foot">
       <a class="arrow" data-ext href={fccAllMerged} target="_blank" rel="noopener">
         All {fccCount} freeCodeCamp PRs on GitHub
@@ -427,6 +444,29 @@ const fmtDate = (d: string) =>
     color: var(--muted);
     margin-top: 0.15rem;
   }
+  .prs-open-h {
+    margin-top: 2.5rem;
+    margin-bottom: 0.6rem;
+  }
+  .prs-open {
+    border-top: 1px solid var(--rule);
+  }
+  .prs-open a {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-block: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    align-items: baseline;
+  }
+  .prs-open .pr-title {
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+  .prs-open a:hover .pr-title {
+    color: var(--accent);
+  }
   .prs-foot {
     margin-top: 1.25rem;
   }
@@ -472,6 +512,10 @@ const fmtDate = (d: string) =>
     .intro,
     .now {
       grid-column: 1;
+    }
+    .prs-open a {
+      grid-template-columns: 1fr;
+      gap: 0.1rem;
     }
     .prs a {
       grid-template-columns: 1fr auto;
