@@ -1423,6 +1423,33 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     preload = null;
   };
   let preloadTimer = 0;
+  const downloads = new Map<number, Promise<ArrayBuffer>>();
+  const download = (i: number) => {
+    let p = downloads.get(i);
+    if (!p) {
+      p = fetchWithProgress(models[i].url);
+      p.catch(() => downloads.delete(i)); // a failed download can be retried later
+      downloads.set(i, p);
+    }
+    return p;
+  };
+  // Desktop, fast connection: once the first car is on screen, fetch every other car in the
+  // background, one at a time, starting with the next in line, so "Next car" never waits for the
+  // network. Network only: parsing/building still happens on demand (see preloadTarget).
+  const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
+  const slowNet = /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? '');
+  let prefetching = false;
+  const prefetchAll = async () => {
+    if (prefetching || models.length < 2 || !isFixed() || saveData || slowNet) return;
+    prefetching = true;
+    const from = modelIndex; // fixed order: next in line first, then onwards (not relative to later swaps)
+    for (let k = 1; k < models.length; k++) {
+      if (disposed) return;
+      try {
+        await download((from + k) % models.length);
+      } catch {}
+    }
+  };
   const schedulePreload = () => {
     clearTimeout(preloadTimer);
     if (models.length < 2 || !isFixed() || saveData || reduce) return;
@@ -1432,8 +1459,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   };
   const preloadTarget = (target: number) => {
     dropPreload();
-    // download now (network only, it doesn't touch the main thread)…
-    const buf = fetchWithProgress(models[target].url);
+    // download now, or reuse the background prefetch (network only, no main-thread work)…
+    const buf = download(target);
     buf.catch(() => {});
     // …but parse/build only when the visitor is idle, or immediately if the car is requested
     let started = false;
@@ -1618,6 +1645,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   };
   if (models.length) {
     const first = initial && initial.index < models.length ? initial.index : 0;
+    if (initial?.buffer) downloads.set(first, initial.buffer); // the first car is already downloading
     const fallback = setTimeout(markReady, 9000);
     void showModel(first, initial?.buffer, onProgress).finally(() => {
       clearTimeout(fallback);
@@ -1627,6 +1655,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         markReady();
         firstReady();
         onReady?.();
+        void prefetchAll();
       }
     });
   } else {
