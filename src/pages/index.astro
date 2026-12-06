@@ -6,7 +6,7 @@ import ProjectIndex from '../components/ProjectIndex.astro';
 import Contact from '../components/Contact.astro';
 import Finale from '../components/Finale.astro';
 import AboutSection from '../components/AboutSection.astro';
-import { introFacts, profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged } from '../data/site';
+import { profile, now, ticker, experience, featured, otherProjects, pullRequests, fccAllMerged } from '../data/site';
 
 const fccCount = pullRequests.filter((p) => p.repo === 'freeCodeCamp').length;
 const orgs = [...new Set(pullRequests.map((p) => p.repo))];
@@ -15,24 +15,6 @@ const fmtDate = (d: string) =>
 ---
 
 <Base>
-  <div class="intro-screen" role="status" aria-live="polite">
-    <div class="intro-inner">
-      <p class="label intro-who">{profile.name} · {profile.role}</p>
-      <div class="intro-gantry" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map(() => <span class="intro-light"><i></i><i></i></span>)}
-      </div>
-      <ol class="intro-facts" role="list">
-        {introFacts.map((f) => (
-          <li class="intro-fact">
-            <strong>{f.value}</strong>
-            <span>{f.label}</span>
-          </li>
-        ))}
-      </ol>
-      <p class="intro-pct mono" aria-label="Loading progress">0%</p>
-      <button class="intro-skip" type="button">Skip <kbd>Esc</kbd></button>
-    </div>
-  </div>
 
   <!-- Hero -->
   <section class="hero" aria-labelledby="hero-h">

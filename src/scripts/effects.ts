@@ -154,12 +154,11 @@ function splitWords(el: HTMLElement) {
 function initHero() {
   const h = $('.hero h1');
   if (!h) return;
-  // Word-by-word rise only on desktop, where it plays as the intro lifts. On phones the headline is
+  // Word-by-word rise only on desktop. On phones the headline is
   // the largest paint, so it shows immediately (hiding it would delay LCP by seconds).
   if (!reduce() && matchMedia('(min-width: 1100px)').matches) splitWords(h);
   const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in')));
-  if (document.documentElement.classList.contains('intro-active')) addEventListener('intro:done', reveal, { once: true });
-  else reveal();
+  reveal();
 }
 
 /* ---------------------------------------------------------------------
@@ -665,62 +664,15 @@ function pickModel(models: ModelSpec[]): number {
   return 0;
 }
 
-/* ---------- intro: F1 start lights driven by real load progress ---------- */
-const introOn = () => document.documentElement.classList.contains('intro-active');
-function introProgress(p: number) {
-  if (!introOn()) return;
-  const lit = Math.min(5, Math.floor(p * 5 + 1e-6));
-  $$('.intro-light').forEach((l, i) => l.classList.toggle('on', i < lit));
-  // one fact at a time: the one belonging to the most recently lit light
-  $$('.intro-fact').forEach((f, i) => f.classList.toggle('on', i === Math.max(0, lit - 1)));
-  const pct = $('.intro-pct');
-  if (pct) pct.textContent = `${Math.round(p * 100)}%`;
-}
-let introClosing = false;
-const introStart = performance.now();
-function introDone(immediate = false) {
-  if (!introOn() || introClosing) return;
-  introClosing = true;
-  const el = $('.intro-screen');
-  const finish = () => {
-    document.documentElement.classList.remove('intro-active');
-    try { sessionStorage.setItem('intro', '1'); } catch {}
-    dispatchEvent(new Event('intro:done'));
-  };
-  if (immediate || !el) return finish();
-  // loaded almost instantly (cached): just fade away, no light show
-  if (performance.now() - introStart < 600) {
-    el.classList.add('is-quick');
-    setTimeout(finish, 220);
-    return;
-  }
-  introProgress(1);
-  // all five lit → lights out and away we go (no artificial wait)
-  requestAnimationFrame(() => {
-    el.classList.add('is-out');
-    setTimeout(finish, 560);
-  });
-}
-function initIntro(signal: AbortSignal) {
-  if (!introOn()) return;
-  if (reduce()) return introDone(true);
-  const cap = setTimeout(() => introDone(), 4000);
-  onCleanup(() => clearTimeout(cap));
-  $('.intro-skip')?.addEventListener('click', () => introDone(true), { signal });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') introDone(true); }, { signal });
-  introProgress(0.04);
-}
-
 function initHero3D(signal: AbortSignal) {
   const box = $('.hero-3d');
-  if (!box) return introDone(true);
+  if (!box) return;
   // Desktop: the car is part of the first screen, so start the three.js chunk and the model
   // download in parallel right after first paint. Phones/tablets: the car sits below the fold,
   // so load it only when the visitor scrolls near it.
   if (matchMedia('(min-width: 1100px)').matches) {
     requestAnimationFrame(() => requestAnimationFrame(() => void boot()));
   } else {
-    introDone(true);
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
@@ -740,17 +692,12 @@ function initHero3D(signal: AbortSignal) {
     // phones/tablets get the lighter variant of each model when one exists
     const models = innerWidth < 1100 ? all.map((m) => (m.mobileUrl ? { ...m, url: m.mobileUrl } : m)) : all;
     const index = pickModel(models);
-    let dl = index >= 0 ? 0 : 1;
-    let eng = 0;
-    const report = () => introProgress(0.08 + 0.17 * eng + 0.7 * dl);
     const buffer =
       index >= 0
-        ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); })
+        ? fetchWithProgress(models[index].url)
         : undefined;
     buffer?.catch(() => {}); // failures are handled where it is awaited (built-in car fallback)
     const { mountCar3D } = await engine;
-    eng = 1;
-    report();
     if (signal.aborted) return;
     const credit = $('.car-credit');
     const nextBtn = $<HTMLButtonElement>('.car-next');
@@ -758,7 +705,6 @@ function initHero3D(signal: AbortSignal) {
       reduce: reduce(),
       models: index >= 0 ? models : [],
       initial: index >= 0 && buffer ? { index, buffer } : undefined,
-      onReady: () => introDone(),
       onModel: ({ credit: text, count }) => {
         // textContent: the credit comes from the model file
         if (credit) {
@@ -811,7 +757,6 @@ function init() {
   // needed for the first screen and for scrolling
   initTheme(signal);
   initClock();
-  initIntro(signal);
   initHero();
   initReveal();
   initCountUp();

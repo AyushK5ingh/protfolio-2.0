@@ -73,11 +73,6 @@ const jsonLd = {
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('fx');
         };
         apply(document);
-        // first home-page visit this session: show the start-lights intro while the car loads
-        try {
-          if (location.pathname === '/' && innerWidth >= 1100 && !sessionStorage.getItem('intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-            document.documentElement.classList.add('intro-active');
-        } catch (_) {}
         if (!window.__themeHooked) {
           window.__themeHooked = true;
           document.addEventListener('astro:before-swap', (e) => apply(e.newDocument));

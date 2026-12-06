@@ -276,10 +276,3 @@ export const specSheet: { anchor: string; side: 'left' | 'right'; label: string;
   { anchor: 'frontWheel', side: 'right', label: 'Podiums', value: '10 open-source PRs merged' },
 ];
 
-// Loading screen: each start light that comes on reveals one of these (real numbers only).
-export const introFacts: { value: string; label: string }[] = [
-  { value: '205+', label: 'commits shipped at GoComet since Aug 2026' },
-  { value: '6+', label: 'LLMs orchestrated in one product' },
-  { value: '99.6%', label: 'recall on enterprise data, zero labels' },
-  { value: '10', label: 'open-source PRs merged' },
-];
