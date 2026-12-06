@@ -751,7 +751,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     if (settling) dirty = true; // keep rendering until every line has arrived
   };
 
-  let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0, lastMove = performance.now();
+  let lastScroll = scrollY, scrollVel = 0, speed = 0, kerbOffset = 0, lastMove = performance.now();
   let swapBoost = 0; // 0..1 while a car drives out / in
   // While the first model downloads the canvas is invisible: render nothing, so the built-in
   // car's shaders are never compiled unless it is actually needed (no models / load failure).
@@ -761,14 +761,18 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     if (last < 0) last = now;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
-    clock += dt;
 
-    const vel = scrollY - lastScroll;
+    // Scroll arrives in bursts (one jump per wheel notch, nothing in between), so per-frame deltas
+    // are spiky. Smooth them as a velocity in px/s, with time-based easing so the wheels behave
+    // the same at 60, 120 or 30 fps.
+    const delta = scrollY - lastScroll;
     lastScroll = scrollY;
-    if (vel !== 0) lastMove = now;
+    if (delta !== 0) lastMove = now;
+    const ease = (rate: number) => 1 - Math.exp(-rate * dt);
+    if (dt > 0) scrollVel = lerp(scrollVel, delta / dt, ease(5));
     const parked = now - lastMove > 2500;
-    speed = lerp(speed, swapBoost > 0 ? 3 + swapBoost * 14 : parked ? 0 : 3 + Math.abs(vel) * 0.9, parked && !swapBoost ? 0.035 : 0.08);
-    steer = lerp(steer, clamp(vel * 0.01, -0.35, 0.35), 0.1);
+    const want = swapBoost > 0 ? 3 + swapBoost * 10 : parked ? 0 : 3 + Math.min(Math.abs(scrollVel) * 0.004, 6);
+    speed = lerp(speed, want, ease(parked && !swapBoost ? 1.8 : 3));
 
     const target = isFixed() ? poseAt(scrollY) : mobilePose();
     // once the finale stage has un-pinned and is scrolling away, move the car with it exactly
@@ -784,12 +788,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     dirty = false;
     applyPose(target, 0.12);
     activeWheels.forEach((w) => {
-      w.spin.rotation.z -= Math.min(speed * 2.2, 14) * dt;
-      if (w.front) w.steer.rotation.y = steer;
+      // capped well below the speed where spokes start to strobe
+      w.spin.rotation.z = (w.spin.rotation.z - Math.min(speed * 1.6, 9) * dt) % TAU;
     });
     kerbOffset += speed * dt * 0.35;
     kerbTex.offset.x = kerbOffset;
-    car.position.y = Math.sin(clock * 38) * 0.004 * Math.min(speed, 8); // engine shimmy
     render();
     drawLines();
     adapt(dt);
@@ -1401,7 +1404,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       renderer.toneMappingExposure = models[index].exposure ?? 1;
       activeWheels = built.wheels.length ? built.wheels : wheels;
       container.dataset.wheels = String(built.wheels.length); // handy when tuning a new model
-      if (location.search.includes('cardebug')) (window as unknown as { __carRoot?: Object3D }).__carRoot = built.root;
+      if (location.search.includes('cardebug')) Object.assign(window, { __carRoot: built.root, __carWheels: built.wheels });
       computeAnchors(built.root);
       dirty = true;
       lastMove = performance.now(); // let the new car roll for a moment
