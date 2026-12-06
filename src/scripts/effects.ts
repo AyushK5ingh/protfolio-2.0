@@ -811,7 +811,7 @@ function runLights(gate: HTMLElement, signal: AbortSignal, leave: (onLifted?: ()
   requestAnimationFrame(tick);
 }
 
-/* Optimised version: the original live neural-network drawing (small three.js scene, no models). */
+/* Optimised version: a CNN diagram in SVG (no three.js, no models). */
 function initHeroNet(signal: AbortSignal) {
   const box = $('.hero-net');
   if (!box) return;
@@ -819,9 +819,9 @@ function initHeroNet(signal: AbortSignal) {
     'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1200 }) : setTimeout(cb, 300);
   idle(async () => {
     if (signal.aborted) return;
-    const { mountHero3D } = await import('./hero3d');
+    const { mountNetDiagram } = await import('./netdiagram');
     if (signal.aborted) return;
-    onCleanup(mountHero3D(box, { reduce: reduce() }));
+    onCleanup(mountNetDiagram(box, { reduce: reduce() }));
   });
 }
 

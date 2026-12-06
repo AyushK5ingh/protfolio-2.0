@@ -1101,3 +1101,83 @@ kbd {
     animation: none !important;
   }
 }
+
+/* ---------- CNN diagram (optimised hero, netdiagram.ts) ---------- */
+.nd .nd-edge {
+  stroke: var(--ink);
+  stroke-opacity: 0.12;
+  stroke-width: 0.8;
+}
+.nd .nd-plane {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-opacity: 0.3;
+  stroke-width: 1;
+}
+.nd .nd-plane.nd-front {
+  stroke-opacity: 0.75;
+}
+.nd .nd-grid {
+  stroke: var(--ink);
+  stroke-opacity: 0.12;
+  stroke-width: 0.6;
+}
+.nd .nd-px {
+  fill: var(--ink);
+  fill-opacity: 0.82;
+}
+.nd .nd-act {
+  fill: var(--accent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.nd .nd-kernel {
+  fill: var(--accent);
+  fill-opacity: 0.16;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  transition: opacity 0.3s ease;
+}
+.nd .nd-proj {
+  stroke: var(--accent);
+  stroke-opacity: 0.7;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  transition: opacity 0.3s ease;
+}
+.nd .off {
+  opacity: 0;
+}
+.nd .nd-node {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-opacity: 0.7;
+  stroke-width: 1.2;
+  transition:
+    fill 0.25s ease,
+    stroke 0.25s ease;
+}
+.nd .nd-node.hot {
+  fill: color-mix(in srgb, var(--accent) 45%, var(--paper));
+  stroke: var(--accent);
+  stroke-opacity: 1;
+}
+.nd .nd-node.win {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.nd .nd-pulse {
+  fill: var(--accent);
+}
+.nd .nd-label,
+.nd .nd-out {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--muted);
+}
+.nd .nd-out {
+  font-size: 11px;
+  fill: var(--ink);
+}

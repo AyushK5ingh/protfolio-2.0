@@ -91,7 +91,7 @@ const fmtDate = (d: string) =>
         </div>
       </div>
 
-      <figure class="hero-net" aria-label="Interactive 3D drawing of a neural network running a forward pass"></figure>
+      <figure class="hero-net" title="Click to run a forward pass"></figure>
       <div class="hero-3d" role="img" aria-label="3D model of an open-wheel race car that spins and moves as you scroll"></div>
       <button class="car-next" type="button" hidden aria-label="Show the next car">Next car <kbd>n</kbd></button>
 
@@ -217,27 +217,18 @@ const fmtDate = (d: string) =>
     width: min(50%, 640px);
     height: 540px;
     margin: 0;
-    cursor: grab;
-    touch-action: pan-y;
+    cursor: pointer;
   }
-  .hero-net:global(.is-dragging) {
-    cursor: grabbing;
-  }
-  .hero-net :global(canvas) {
+  .hero-net :global(svg) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     opacity: 0;
-    transition: opacity 1.2s var(--ease);
-    -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
-    mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+    transition: opacity 0.9s var(--ease);
   }
-  .hero-net:global(.is-ready) :global(canvas) {
+  .hero-net:global(.is-ready) :global(svg) {
     opacity: 1;
-  }
-  .hero-net:global(.no-webgl) {
-    display: none;
   }
   /* Wide screens: the drawing gets its own cell beside the headline (same row), so it never
      runs into the intro text or the Now panel below. */
