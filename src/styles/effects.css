@@ -50,12 +50,14 @@ html.gate-on .gate {
   visibility: hidden;
   transform: translateY(10px);
 }
-.gate[data-step='lights'] .gate-choose {
+.gate[data-step='lights'] .gate-choose,
+html.gate-straight .gate .gate-choose {
   opacity: 0;
   visibility: hidden;
   transform: translateY(-10px);
 }
-.gate[data-step='lights'] .gate-lights {
+.gate[data-step='lights'] .gate-lights,
+html.gate-straight .gate .gate-lights {
   opacity: 1;
   visibility: visible;
   transform: none;
@@ -141,10 +143,12 @@ html.gate-on .gate {
     transform 0.75s cubic-bezier(0.7, 0, 0.3, 1),
     background-color 0.5s ease;
 }
-html.gate-on .gate[data-step='lights'] {
+html.gate-on .gate[data-step='lights'],
+html.gate-on.gate-straight .gate {
   background-color: #08080a;
 }
-.gate[data-step='lights']::before {
+.gate[data-step='lights']::before,
+html.gate-straight .gate::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -153,7 +157,8 @@ html.gate-on .gate[data-step='lights'] {
     radial-gradient(60% 45% at 50% 42%, rgb(255 255 255 / 0.05), transparent 70%),
     radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.6));
 }
-.gate.is-go[data-step='lights']::before {
+.gate.is-go[data-step='lights']::before,
+html.gate-straight .gate.is-go::before {
   background:
     radial-gradient(55% 40% at 50% 40%, rgb(25 224 90 / 0.1), transparent 70%),
     radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.6));

@@ -730,7 +730,7 @@ function initGate(gate: HTMLElement, signal: AbortSignal, straightToLights: bool
     root.classList.add('intro-go');
     dispatchEvent(new Event('intro:done'));
     setTimeout(() => {
-      root.classList.remove('gate-on');
+      root.classList.remove('gate-on', 'gate-straight');
       gate.classList.remove('is-leaving', 'is-go');
       delete gate.dataset.step;
       onLifted?.();
