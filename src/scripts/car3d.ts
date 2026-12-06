@@ -859,7 +859,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const near = nearNames(mesh).join(' ');
     if (/steering/i.test(near)) return false;
     if (near) return /tire|tyre|wheel|rim/i.test(near);
-    return /tire|tyre|wheel|rim|rubber|brake.?disc/i.test(matNames(mesh));
+    return /tire|tyre|wheel|rim|rubber|sidewall|tread|brake.?disc|discs?/i.test(matNames(mesh));
   };
   const pathNames = (o: Object3D) => {
     const names: string[] = [];
@@ -1256,7 +1256,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         }
         const k = (p.x > 0 ? 'F' : 'R') + (p.z > 0 ? 'L' : 'R');
         if (!corners.has(k)) corners.set(k, []);
-        corners.get(k)!.push({ mesh, fixed: fixedRe.test(label), tyre: /tire|tyre|rubber|rim/i.test(label) });
+        corners.get(k)!.push({ mesh, fixed: fixedRe.test(label), tyre: /tire|tyre|rubber|rim|sidewall|tread/i.test(label) });
       });
       corners.forEach((parts) => groups.push(parts));
     }
