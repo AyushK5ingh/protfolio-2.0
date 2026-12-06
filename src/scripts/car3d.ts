@@ -56,6 +56,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { fetchWithProgress } from './fetch-progress';
 
 // Decode meshopt-compressed geometry in Web Workers instead of on the main thread.
@@ -869,6 +870,9 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   let modelIndex = -1;
   let loading = false;
   const markReady = () => container.classList.add('is-ready');
+  // GPU-compressed (KTX2 / Basis) textures: transcoded in a worker to whatever the GPU supports
+  let ktx2Loader: KTX2Loader | null = null;
+  const ktx2 = () => (ktx2Loader ??= new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer));
   const centerOf = (o: Object3D) => new Box3().setFromObject(o).getCenter(new Vector3());
   const matNames = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => m.name).join(' ');
   const GENERIC = /^(object|mesh|node|group|primitive)?[\s_.\-\d]*$/i;
@@ -979,6 +983,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const buildModel = async (spec: ModelSpec, buffer?: ArrayBuffer, progress?: (f: number) => void) => {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
+    loader.setKTX2Loader(ktx2());
     const data = buffer ?? (await fetchWithProgress(spec.url, progress));
     const gltf = await loader.parseAsync(data, spec.url.slice(0, spec.url.lastIndexOf('/') + 1));
     await yieldToMain();
@@ -1612,6 +1617,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     desktopMQ.removeEventListener('change', onMQ);
     disposables.forEach((d) => d.dispose());
     envTex?.dispose();
+    ktx2Loader?.dispose();
     pmrem.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
