@@ -22,12 +22,15 @@ The home page car is built in code (`src/scripts/car3d.ts`). To rotate real mode
 ```sh
 npm run car:add -- path/to/model.glb --name mp45            # keeps the model's own livery
 npm run car:add -- path/to/model.gltf --name f40 --recolor  # repaints "paint/body" materials to the theme
-# other flags: --yaw 180 (fix heading), --hide "sponsor|decal" (hide matching materials/meshes)
+# other flags: --yaw 180 (fix heading), --hide "sponsor|decal" (hide matching materials/meshes), --no-simplify
 ```
 
 Each run optimises the file (meshopt + 1024px WebP, ~30 MB → ~3 MB), writes it to `public/local/`, adds it to
 `public/local/models.json` and points `.env.local` at that list. Rebuild to see it. One model is picked at random per
 visit; the "Next car" button or the `n` key swaps live.
+
+Per-model tweaks can also be edited by hand in `public/local/models.json`: `"exposure": 1.15` brightens a dark car, `"credit"` overrides the caption.
+On load, mis-converted materials are cleaned up automatically (non-metal parts marked metallic, dimmed paint), so most models need no tweaks.
 
 Accepted input: `.glb` or `.gltf` (unzip first). `.blend` needs exporting from Blender (File → Export → glTF 2.0, .glb);
 `.fbx`/`.obj` are best converted in Blender the same way.

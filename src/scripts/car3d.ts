@@ -64,6 +64,8 @@ export type ModelSpec = {
   hide?: string;
   /** override the credit line read from the file */
   credit?: string;
+  /** brightness for this model (tone-mapping exposure), default 1 */
+  exposure?: number;
 };
 type Opts = {
   reduce: boolean;
@@ -114,7 +116,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const mats: Material[] = [];
     const room = new BoxGeometry(40, 18, 40);
     geos.push(room);
-    const roomMat = new MeshBasicMaterial({ color: dark ? 0x0d0605 : 0x3a3a3c, side: BackSide });
+    const roomMat = new MeshBasicMaterial({ color: dark ? 0x1c0c09 : 0x77777b, side: BackSide });
     mats.push(roomMat);
     const roomMesh = new Mesh(room, roomMat);
     roomMesh.position.y = 6;
@@ -135,7 +137,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     panel(22, 1.1, 0xffffff, dark ? 1.0 : 3.2, [0, 5, 12], [0, Math.PI, 0]); // side strip
     panel(6, 6, warm, dark ? 7 : 3.4, [12, 6, 7], [0, -Math.PI / 3, 0]); // key
     panel(8, 3, dark ? 0xe8243c : 0xfff3ea, dark ? 7 : 1.4, [-13, 3, -7], [0, Math.PI / 3, 0]); // rim
-    panel(30, 30, dark ? 0x1a0805 : 0x9a9a9a, dark ? 0.25 : 0.5, [0, -0.2, 0], [-Math.PI / 2, 0, 0]); // floor bounce
+    panel(30, 30, dark ? 0x1a0805 : 0x9a9a9a, dark ? 0.35 : 0.6, [0, -0.2, 0], [-Math.PI / 2, 0, 0]); // floor bounce
+    panel(18, 6, 0xffffff, dark ? 0.9 : 1.6, [0, 4, 16], [0, Math.PI, 0]); // front fill (toward the camera)
     const tex = pmrem.fromScene(studio, 0.02).texture;
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
@@ -707,6 +710,39 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     root.scale.setScalar((CAR_LENGTH - 0.4) / Math.max(size.x, 0.001));
     root.updateMatrixWorld(true);
 
+    // Material clean-up. Many converted models (Sketchfab/FBX → glTF) mark paint, rubber and
+    // carbon as metallic (missing metallicFactor defaults to 1), which renders them almost black
+    // unless the environment is bright. Real metal parts and authored metalness maps are left alone.
+    const metalLike = /rim|chrome|metal|steel|alu|disc|exhaust|mirror|brake|bolt|nut/i;
+    const fixed = new Set<MeshStandardMaterial>();
+    gltf.scene.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
+        const sm = m as MeshStandardMaterial & { clearcoat?: number; clearcoatRoughness?: number; isMeshPhysicalMaterial?: boolean };
+        if (!sm.isMeshStandardMaterial || fixed.has(sm)) return;
+        fixed.add(sm);
+        const name = sm.name || '';
+        const authored = !!sm.metalnessMap;
+        if (/paint|body|livery/i.test(name)) {
+          if (!authored) sm.metalness = Math.min(sm.metalness, 0.3);
+          // a grey multiplier on a painted texture just dims the livery
+          if (sm.map && sm.color.r === sm.color.g && sm.color.g === sm.color.b && sm.color.r < 0.85) sm.color.setScalar(1);
+          if (sm.isMeshPhysicalMaterial) {
+            sm.clearcoat = Math.max(sm.clearcoat ?? 0, 0.8);
+            sm.clearcoatRoughness = Math.min(sm.clearcoatRoughness ?? 0.1, 0.06);
+          }
+          sm.roughness = Math.min(sm.roughness, 0.4);
+        } else if (/tyre|tire|rubber/i.test(name) && !authored) {
+          sm.metalness = 0;
+          sm.roughness = Math.max(sm.roughness, 0.8);
+        } else if (!authored && sm.metalness > 0.5 && !metalLike.test(name)) {
+          sm.metalness = 0.15;
+        }
+        sm.needsUpdate = true;
+      });
+    });
+
     // Materials: keep the livery, optionally recolour paint, hide badges/decals, cast shadows.
     // pathNames includes the scene root names, so keep the defaults specific
     const hideRe = new RegExp(['\\blogos?\\b', 'badge', 'emblem', spec.hide].filter(Boolean).join('|'), 'i');
@@ -815,6 +851,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       yawG.add(built.root);
       modelRoot = built.root;
       modelIndex = index;
+      renderer.toneMappingExposure = models[index].exposure ?? 1;
       activeWheels = built.wheels.length ? built.wheels : wheels;
       readTheme();
       onModel?.({ credit: built.credit, index, count: models.length });
