@@ -658,6 +658,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return { path, pulse, dot };
   });
   const proj = new Vector3();
+  const lineEnds: Array<{ x: number; y: number } | undefined> = [];
   const camLocal = new Vector3();
   const mirrored = new Vector3();
   const finaleStage = finale?.querySelector<HTMLElement>('.finale-stage') ?? null;
@@ -682,41 +683,66 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     const sr = lineSvg.getBoundingClientRect();
     camLocal.copy(camera.position);
     yawG.worldToLocal(camLocal);
-    callouts.forEach((c, i) => {
-      const key = c.dataset.anchor || '';
+
+    // Screen position + visibility of every anchor on the car this frame.
+    type Pt = { key: string; x: number; y: number; front: boolean };
+    const pts: Pt[] = [];
+    for (const key of Object.keys(anchors)) {
       let a = anchors[key];
-      // wheels and sidepod: point at the side that faces the camera
-      if (a && (key === 'side' || key === 'frontWheel' || key === 'rearWheel') && camLocal.z < 0) {
-        a = mirrored.set(a.x, a.y, -a.z);
-      }
+      // wheels and sidepod: use the side that faces the camera
+      if ((key === 'side' || key === 'frontWheel' || key === 'rearWheel') && camLocal.z < 0) a = mirrored.set(a.x, a.y, -a.z);
       const n = facing[key];
-      const towardCam = a && n ? (camLocal.x - a.x) * n.x + (camLocal.y - a.y) * n.y + Math.abs(camLocal.z - a.z) * Math.abs(n.z) : 1;
-      const lineOpacity = towardCam > 0 ? 1 : 0.18;
-      const el = lineEls[i];
-      const shown = c.classList.contains('is-in') || !c.hasAttribute('data-reveal');
-      if (!a || !shown) {
+      const toward = n ? (camLocal.x - a.x) * n.x + (camLocal.y - a.y) * n.y + Math.abs(camLocal.z - a.z) * Math.abs(n.z) : 1;
+      proj.copy(a).applyMatrix4(yawG.matrixWorld).project(camera);
+      pts.push({
+        key,
+        x: (proj.x * 0.5 + 0.5) * innerWidth - sr.left,
+        y: (-proj.y * 0.5 + 0.5) * innerHeight - sr.top,
+        front: toward > 0,
+      });
+    }
+
+    // Left column takes the parts currently on the left of the screen, right column the parts on
+    // the right; within a column they are matched top-to-bottom. No line crosses the car.
+    const cols = callouts.map((c, i) => ({ c, i, r: c.getBoundingClientRect() }));
+    const left = cols.filter((o) => o.r.left + o.r.width / 2 < innerWidth / 2).sort((a, b) => a.r.top - b.r.top);
+    const right = cols.filter((o) => o.r.left + o.r.width / 2 >= innerWidth / 2).sort((a, b) => a.r.top - b.r.top);
+    const byX = [...pts].sort((a, b) => a.x - b.x);
+    const leftPts = byX.slice(0, left.length).sort((a, b) => a.y - b.y);
+    const rightPts = byX.slice(byX.length - right.length).sort((a, b) => a.y - b.y);
+
+    let settling = false;
+    const draw = (o: (typeof cols)[number], pt: Pt | undefined, isLeft: boolean) => {
+      const el = lineEls[o.i];
+      const shown = o.c.classList.contains('is-in') || !o.c.hasAttribute('data-reveal');
+      if (!pt || !shown) {
         el.path.setAttribute('d', '');
         el.dot.setAttribute('r', '0');
         el.pulse.setAttribute('r', '0');
         return;
       }
-      proj.copy(a).applyMatrix4(yawG.matrixWorld).project(camera);
-      const px = (proj.x * 0.5 + 0.5) * innerWidth - sr.left;
-      const py = (-proj.y * 0.5 + 0.5) * innerHeight - sr.top;
-      const r = c.getBoundingClientRect();
-      const leftSide = r.left + r.width / 2 < innerWidth / 2;
-      const sx = (leftSide ? r.right + 10 : r.left - 10) - sr.left;
-      const sy = r.top + 14 - sr.top;
-      const ex = sx + (leftSide ? 36 : -36);
-      el.path.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)} H${ex.toFixed(1)} L${px.toFixed(1)} ${py.toFixed(1)}`);
-      el.path.style.opacity = String(lineOpacity);
+      // glide the end point when a line hands over to a different part
+      const end = lineEnds[o.i] ?? (lineEnds[o.i] = { x: pt.x, y: pt.y });
+      end.x += (pt.x - end.x) * 0.25;
+      end.y += (pt.y - end.y) * 0.25;
+      if (Math.abs(pt.x - end.x) + Math.abs(pt.y - end.y) > 0.5) settling = true;
+      // start exactly where the callout's top rule ends, so the rule bends into the leader line
+      const sx = (isLeft ? o.r.right : o.r.left) - sr.left;
+      const sy = o.r.top + 0.5 - sr.top;
+      const ex = sx + (isLeft ? 28 : -28);
+      el.path.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)} H${ex.toFixed(1)} L${end.x.toFixed(1)} ${end.y.toFixed(1)}`);
+      const op = pt.front ? '1' : '0.3';
+      el.path.style.opacity = op;
       for (const d of [el.dot, el.pulse]) {
-        d.setAttribute('cx', px.toFixed(1));
-        d.setAttribute('cy', py.toFixed(1));
+        d.setAttribute('cx', end.x.toFixed(1));
+        d.setAttribute('cy', end.y.toFixed(1));
         d.setAttribute('r', '4');
-        d.style.opacity = String(lineOpacity);
+        d.style.opacity = op;
       }
-    });
+    };
+    left.forEach((o, k) => draw(o, leftPts[k], true));
+    right.forEach((o, k) => draw(o, rightPts[k], false));
+    if (settling) dirty = true; // keep rendering until every line has arrived
   };
 
   let lastScroll = scrollY, speed = 0, steer = 0, kerbOffset = 0, clock = 0, lastMove = performance.now();
