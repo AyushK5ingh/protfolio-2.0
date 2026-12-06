@@ -142,13 +142,20 @@ const right = specSheet.filter((s) => s.side === 'right');
       width: 100%;
       height: 100%;
       pointer-events: none;
-      overflow: visible;
+      overflow: hidden;
+      transition: opacity 0.2s linear;
     }
     .finale-lines :global(path) {
       fill: none;
       stroke: var(--ink);
       stroke-width: 1;
-      opacity: 0.55;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-opacity: 0.5;
+      transition: opacity 0.35s var(--ease);
+    }
+    .finale-lines :global(circle) {
+      transition: opacity 0.35s var(--ease);
     }
     .finale-lines :global(circle) {
       fill: var(--paper);

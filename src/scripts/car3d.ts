@@ -114,7 +114,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     canvas.remove();
     return { dispose: () => {}, next: () => {} };
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  // Sharp on high-density desktop screens; phones stay at 1.5. Adaptive quality drops to 1 if slow.
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth >= 1100 ? 2 : 1.5));
   // Khronos PBR Neutral: keeps reds red (ACES pushes them orange), reads like a product shot
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1;
@@ -501,7 +502,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       push(spec - vh * 0.1, { x: 0.5, y: 0.56, size: 0.5, yaw: TAU * 4 + 0.6, pitch: 0.24, kerb: 0 });
       push(spec + vh * 0.25, { x: 0.5, y: 0.57, size: 0.52, yaw: TAU * 4 + 1.4, pitch: 0.26, kerb: 0 });
       push(specEnd, { x: 0.5, y: 0.57, size: 0.52, yaw: TAU * 5 + 0.6, pitch: 0.32, kerb: 0 });
-      push(max, { x: 0.5, y: 0.6, size: 0.48, yaw: TAU * 5 + 0.9, pitch: 0.34, kerb: 0 });
+      // after the stage un-pins the car follows it up the page (see stageFollow in the loop)
+      push(max, { x: 0.5, y: 0.57, size: 0.52, yaw: TAU * 5 + 0.75, pitch: 0.32, kerb: 0 });
     } else {
       push(max, { x: 0.93, y: 0.95, size: 0.09, yaw: TAU * 4 + 0.15, pitch: 0.2, kerb: 0.6 });
     }
@@ -656,15 +658,40 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return { path, pulse, dot };
   });
   const proj = new Vector3();
+  const camLocal = new Vector3();
+  const mirrored = new Vector3();
+  const finaleStage = finale?.querySelector<HTMLElement>('.finale-stage') ?? null;
+  // which way each anchor "faces" (car-local), used to fade lines to parts turned away from you
+  const facing: Record<string, Vector3> = {
+    nose: new Vector3(1, 0.2, 0),
+    rear: new Vector3(-1, 0.3, 0),
+    cockpit: new Vector3(0, 1, 0),
+    side: new Vector3(0, 0, 1),
+    frontWheel: new Vector3(0, 0, 1),
+    rearWheel: new Vector3(0, 0, 1),
+  };
   const drawLines = () => {
     if (!finale || !lineSvg || !callouts.length) return;
-    const fr = finale.getBoundingClientRect();
-    const on = isFixed() && fr.top < innerHeight && fr.bottom > 0;
-    lineSvg.style.visibility = on ? 'visible' : 'hidden';
-    if (!on) return;
+    // Lines only make sense while the stage is pinned full-screen; fade them out as it un-pins
+    // (otherwise they stretch from scrolling callouts to the fixed car across the whole page).
+    const st = (finaleStage ?? finale).getBoundingClientRect();
+    const pin = isFixed() ? clamp(1 - Math.max(Math.abs(st.top), Math.max(0, innerHeight - st.bottom)) / 140, 0, 1) : 0;
+    lineSvg.style.opacity = pin.toFixed(3);
+    lineSvg.style.visibility = pin > 0.01 ? 'visible' : 'hidden';
+    if (pin <= 0.01) return;
     const sr = lineSvg.getBoundingClientRect();
+    camLocal.copy(camera.position);
+    yawG.worldToLocal(camLocal);
     callouts.forEach((c, i) => {
-      const a = anchors[c.dataset.anchor || ''];
+      const key = c.dataset.anchor || '';
+      let a = anchors[key];
+      // wheels and sidepod: point at the side that faces the camera
+      if (a && (key === 'side' || key === 'frontWheel' || key === 'rearWheel') && camLocal.z < 0) {
+        a = mirrored.set(a.x, a.y, -a.z);
+      }
+      const n = facing[key];
+      const towardCam = a && n ? (camLocal.x - a.x) * n.x + (camLocal.y - a.y) * n.y + Math.abs(camLocal.z - a.z) * Math.abs(n.z) : 1;
+      const lineOpacity = towardCam > 0 ? 1 : 0.18;
       const el = lineEls[i];
       const shown = c.classList.contains('is-in') || !c.hasAttribute('data-reveal');
       if (!a || !shown) {
@@ -682,10 +709,12 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       const sy = r.top + 14 - sr.top;
       const ex = sx + (leftSide ? 36 : -36);
       el.path.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)} H${ex.toFixed(1)} L${px.toFixed(1)} ${py.toFixed(1)}`);
+      el.path.style.opacity = String(lineOpacity);
       for (const d of [el.dot, el.pulse]) {
         d.setAttribute('cx', px.toFixed(1));
         d.setAttribute('cy', py.toFixed(1));
         d.setAttribute('r', '4');
+        d.style.opacity = String(lineOpacity);
       }
     });
   };
@@ -709,6 +738,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     steer = lerp(steer, clamp(vel * 0.01, -0.35, 0.35), 0.1);
 
     const target = isFixed() ? poseAt(scrollY) : mobilePose();
+    // once the finale stage has un-pinned and is scrolling away, move the car with it exactly
+    if (isFixed() && finaleStage) {
+      const top = finaleStage.getBoundingClientRect().top;
+      if (top < 0) target.y += top / innerHeight;
+    }
     if (awaitingModel || (!dirty && parked && speed < 0.02 && poseDelta(target) < 1e-4)) {
       // nothing on screen would change: skip all GPU work this frame
       raf = requestAnimationFrame(loop);
@@ -879,6 +913,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     // carbon as metallic (missing metallicFactor defaults to 1), which renders them almost black
     // unless the environment is bright. Real metal parts and authored metalness maps are left alone.
     const metalLike = /rim|chrome|metal|steel|alu|disc|exhaust|mirror|brake|bolt|nut/i;
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const fixed = new Set<MeshStandardMaterial>();
     gltf.scene.traverse((o) => {
       const mesh = o as Mesh;
@@ -903,6 +938,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
           sm.roughness = Math.max(sm.roughness, 0.8);
         } else if (!authored && sm.metalness > 0.5 && !metalLike.test(name)) {
           sm.metalness = 0.15;
+        }
+        // crisp textures at grazing angles (decals, badges, tyre lettering)
+        for (const v of Object.values(sm)) {
+          const t = v as { isTexture?: boolean; anisotropy?: number };
+          if (t?.isTexture) t.anisotropy = maxAniso;
         }
         sm.needsUpdate = true;
       });
@@ -1048,18 +1088,64 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     return { root, wheels: newWheels, paints, credit: creditFrom(spec, extras) };
   };
 
+  type Built = Awaited<ReturnType<typeof buildModel>>;
+  /** download + build + compile shaders, without showing it */
+  const prepare = async (index: number, buffer?: ArrayBuffer, progress?: (f: number) => void): Promise<Built> => {
+    const built = await buildModel(models[index], buffer, progress);
+    try {
+      await renderer.compileAsync(built.root, camera, scene); // KHR_parallel_shader_compile, uses scene lights/env
+    } catch {}
+    return built;
+  };
+  // One car prepared ahead (desktop only), so "Next car" swaps instantly.
+  let preload: { index: number; built: Promise<Built> } | null = null;
+  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const dropPreload = () => {
+    if (!preload) return;
+    preload.built.then((b) => disposeTree(b.root)).catch(() => {});
+    preload = null;
+  };
+  let preloadTimer = 0;
+  const schedulePreload = () => {
+    clearTimeout(preloadTimer);
+    if (models.length < 2 || !isFixed() || saveData || reduce) return;
+    const target = (modelIndex + 1) % models.length;
+    if (preload?.index === target) return;
+    // wait until the visitor is idle (parked car, no scrolling) so parsing never competes with motion
+    const tryNow = () => {
+      if (disposed) return;
+      if (performance.now() - lastMove < 2500 || loading) {
+        preloadTimer = window.setTimeout(tryNow, 1000);
+        return;
+      }
+      const run = () => {
+        if (disposed || preload?.index === target) return;
+        dropPreload();
+        const built = prepare(target);
+        built.catch(() => { if (preload?.index === target) preload = null; });
+        preload = { index: target, built };
+      };
+      if ('requestIdleCallback' in window) (window as unknown as { requestIdleCallback: (cb: () => void, o?: object) => void }).requestIdleCallback(run, { timeout: 3000 });
+      else run();
+    };
+    preloadTimer = window.setTimeout(tryNow, 1500);
+  };
+
   const showModel = async (index: number, buffer?: Promise<ArrayBuffer>, progress?: (f: number) => void) => {
     if (loading || !models.length) return;
     loading = true;
-    container.classList.add('is-swapping');
+    const ready = preload?.index === index;
+    if (!ready) container.classList.add('is-swapping');
     try {
-      const built = await buildModel(models[index], buffer ? await buffer : undefined, progress);
+      let built: Built;
+      if (ready && preload) {
+        built = await preload.built; // already downloaded, built and compiled
+        preload = null;
+      } else {
+        built = await prepare(index, buffer ? await buffer : undefined, progress);
+      }
       if (disposed) return disposeTree(built.root);
-      // compile shaders without blocking the page (KHR_parallel_shader_compile), before it is shown
-      try {
-        await renderer.compileAsync(built.root, camera, scene); // uses scene's lights + environment
-      } catch {}
-      if (disposed) return disposeTree(built.root);
+
       if (modelRoot) {
         yawG.remove(modelRoot);
         disposeTree(modelRoot);
@@ -1078,6 +1164,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       computeAnchors(built.root);
       dirty = true;
       lastMove = performance.now(); // let the new car roll for a moment
+      schedulePreload();
       readTheme();
       onModel?.({ credit: built.credit, index, count: models.length });
     } catch (err) {
@@ -1122,6 +1209,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
 
   const dispose = () => {
     disposed = true;
+    clearTimeout(preloadTimer);
+    dropPreload();
     lineEls.forEach((l) => { l.path.remove(); l.pulse.remove(); l.dot.remove(); });
     if (modelRoot) disposeTree(modelRoot);
     stop();

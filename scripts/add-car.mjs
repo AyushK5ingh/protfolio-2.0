@@ -12,7 +12,7 @@
  * deliberately publish them. Only publish models whose licence allows it.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -40,37 +40,49 @@ const outDir = resolve('public/local');
 const out = resolve(outDir, `${slug}.glb`);
 mkdirSync(outDir, { recursive: true });
 
-const optimise = (target, textureSize, ratio, label) => {
-console.log(`Optimising ${input} → public/local/${basename(target)} (${label}) …`);
 // Run the CLI's JS entry with this Node binary: no shell, so paths are passed as-is.
 const cli = resolve('node_modules/@gltf-transform/cli/bin/cli.js');
 if (!existsSync(cli)) {
   console.error('Missing @gltf-transform/cli. Run npm install first.');
   process.exit(1);
 }
-const res = spawnSync(
-  process.execPath,
-  [
-    cli, 'optimize', resolve(input), target,
-    '--compress', 'meshopt',
+const run = (argv) => {
+  const res = spawnSync(process.execPath, [cli, ...argv], { stdio: ['ignore', 'inherit', 'inherit'] });
+  if (res.status !== 0) process.exit(res.status ?? 1);
+};
+
+/**
+ * Two passes: optimise (dedup, textures, simplification) without compression, then meshopt
+ * compression with explicit precision. Quality profile per target:
+ *   desktop – 2048 px textures, gentle simplification with a tight error bound (curved glossy
+ *             panels keep their shape), 12-bit normals (smooth reflections)
+ *   mobile  – 512 px textures, stronger simplification, default precision
+ */
+const optimise = (target, { textureSize, ratio, error, normalBits, simplify = true }, label) => {
+  console.log(`Optimising ${input} → public/local/${basename(target)} (${label}) …`);
+  const mid = target.replace(/.glb$/, '.tmp.glb');
+  const noSimplify = !simplify;
+  run([
+    'optimize', resolve(input), mid,
+    '--compress', 'false',
     '--texture-compress', 'webp',
     '--texture-size', String(textureSize),
     '--flatten', 'false',
     '--join', 'false',
     '--instance', 'false',
     '--palette', 'false',
-    '--simplify', args.includes('--no-simplify') ? 'false' : 'true',
+    '--simplify', noSimplify ? 'false' : 'true',
     '--simplify-ratio', String(ratio),
-    '--simplify-error', '0.0006',
-  ],
-  { stdio: ['ignore', 'inherit', 'inherit'] },
-);
-if (res.status !== 0) process.exit(res.status ?? 1);
+    '--simplify-error', String(error),
+  ]);
+  run(['meshopt', mid, target, '--level', 'medium', '--quantize-position', '16', '--quantize-normal', String(normalBits), '--quantize-texcoord', '14']);
+  rmSync(mid, { force: true });
 };
-optimise(out, 1024, 0.35, 'desktop');
-// lighter variant for phones: 512px textures, stronger simplification → smaller download + faster GPU upload
+// --no-simplify keeps every triangle on desktop (showcase cars); phones always get the light version
+optimise(out, { textureSize: 2048, ratio: 0.8, error: 0.0001, normalBits: 12, simplify: !args.includes('--no-simplify') }, 'desktop');
+// lighter variant for phones: smaller download + faster GPU upload
 const outMobile = resolve(outDir, `${slug}.mobile.glb`);
-optimise(outMobile, 512, args.includes('--no-simplify') ? 1 : 0.2, 'mobile');
+optimise(outMobile, { textureSize: 512, ratio: 0.2, error: 0.0006, normalBits: 10 }, 'mobile');
 
 const listPath = resolve(outDir, 'models.json');
 const list = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : [];
