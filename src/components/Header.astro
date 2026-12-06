@@ -37,6 +37,9 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
       <span class="clock mono" title="My local time (IST, India)">
         IND <time id="clock" data-tz={profile.timezone}>--:--</time>
       </span>
+      <button class="mode-toggle" type="button" role="switch" aria-checked="false" aria-label="Full version with 3D cars" title="Switch between the optimised and full versions">
+        <span class="mt-opt">Lite</span><span class="mt-opt">Full</span>
+      </button>
       <button class="theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
           <circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
@@ -112,6 +115,53 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
   }
   .clock time {
     color: var(--ink);
+  }
+  /* Lite | Full switch: the thumb follows html[data-mode], so it is right before any script runs */
+  .mode-toggle {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 2.1rem;
+    padding: 3px;
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease);
+  }
+  .mode-toggle:hover {
+    border-color: var(--ink);
+  }
+  .mode-toggle::before {
+    content: '';
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: calc(50% - 3px);
+    border-radius: 999px;
+    background: var(--ink);
+    transition: transform 0.35s var(--ease-out, ease);
+  }
+  :global(html[data-mode='full']) .mode-toggle::before {
+    transform: translateX(100%);
+  }
+  :global(html:not([data-mode])) .mode-toggle {
+    display: none;
+  }
+  .mt-opt {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 0 0.6rem;
+    transition: color 0.35s var(--ease);
+  }
+  :global(html[data-mode='lite']) .mt-opt:first-child,
+  :global(html[data-mode='full']) .mt-opt:last-child {
+    color: var(--paper);
   }
   .theme-toggle {
     background: none;

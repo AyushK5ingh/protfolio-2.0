@@ -697,24 +697,29 @@ function initStage(signal: AbortSignal) {
 }
 
 function initModeSwitch(signal: AbortSignal) {
-  const btn = $<HTMLButtonElement>('.mode-switch');
-  if (!btn) return;
   const lite = getMode() === 'lite';
-  btn.textContent = lite ? 'Switch to the full version' : 'Switch to the optimised version';
-  btn.hidden = !getMode();
-  btn.addEventListener(
-    'click',
-    () => {
-      if (lite) {
-        // switching up: play the start lights while the car loads
-        setMode('full');
-        try { sessionStorage.setItem('intro-next', 'full'); } catch {}
-      } else setMode('lite');
-      if (location.pathname === '/') location.reload();
-      else location.href = '/';
-    },
-    { signal },
-  );
+  const go = () => {
+    if (lite) {
+      // switching up: play the start lights while the car loads
+      setMode('full');
+      try { sessionStorage.setItem('intro-next', 'full'); } catch {}
+    } else setMode('lite');
+    if (location.pathname === '/') location.reload();
+    else location.href = '/';
+  };
+  // footer link
+  const link = $<HTMLButtonElement>('.mode-switch');
+  if (link) {
+    link.textContent = lite ? 'Switch to the full version' : 'Switch to the optimised version';
+    link.hidden = !getMode();
+    link.addEventListener('click', go, { signal });
+  }
+  // header Lite | Full switch (its look follows html[data-mode] in CSS)
+  const sw = $<HTMLButtonElement>('.mode-toggle');
+  if (sw) {
+    sw.setAttribute('aria-checked', String(getMode() === 'full'));
+    sw.addEventListener('click', go, { signal });
+  }
 }
 
 function initGate(gate: HTMLElement, signal: AbortSignal, straightToLights: boolean) {

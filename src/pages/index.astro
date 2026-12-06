@@ -37,9 +37,9 @@ const fmtDate = (d: string) =>
     </div>
     <div class="gate-lights" aria-live="polite">
       <div class="gantry" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map(() => <span class="gl-light"><i></i><i></i></span>)}
+        {[0, 1, 2, 3, 4].map(() => <span class="gl-light"><i></i><i></i><i></i><i></i></span>)}
       </div>
-      <p class="gl-go">Lights out and away we go</p>
+      <p class="gl-go">Lights out and <em>away we go</em></p>
       <p class="gl-status mono">Starting engine</p>
       <button class="gl-skip" type="button">Skip <kbd>Esc</kbd></button>
     </div>
@@ -238,6 +238,27 @@ const fmtDate = (d: string) =>
   }
   .hero-net:global(.no-webgl) {
     display: none;
+  }
+  /* Wide screens: the drawing gets its own cell beside the headline (same row), so it never
+     runs into the intro text or the Now panel below. */
+  @media (min-width: 1021px) {
+    .hero-meta {
+      grid-row: 1;
+    }
+    h1 {
+      grid-row: 2;
+    }
+    .hero-net {
+      position: relative;
+      right: auto;
+      top: auto;
+      grid-row: 2;
+      grid-column: 2 / -1;
+      justify-self: end;
+      align-self: center;
+      width: min(100%, 560px);
+      height: clamp(340px, 30vw, 460px);
+    }
   }
   h1 {
     position: relative;
