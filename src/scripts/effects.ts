@@ -615,6 +615,9 @@ function initShortcuts(signal: AbortSignal) {
       const routes: Record<string, string> = { h: '/', a: '/#about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#contact' };
       gPressed = 0;
       if (routes[k]) location.href = routes[k];
+    } else if (k === 'c') {
+      const toggle = (window as unknown as { __nekoToggle?: () => boolean }).__nekoToggle;
+      if (toggle) toast(toggle() ? 'Neko: napping elsewhere' : 'Neko: back on duty');
     }
   }, { signal });
 }
@@ -1005,6 +1008,7 @@ function init() {
     initTilt(signal);
     initTicker(signal);
     initShortcuts(signal);
+    void import('./oneko').then(({ mountOneko }) => { if (!signal.aborted) onCleanup(mountOneko()); });
     greet();
   };
   if ('requestIdleCallback' in window) (window as any).requestIdleCallback(later, { timeout: 2000 });
