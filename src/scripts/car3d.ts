@@ -822,6 +822,26 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       return hit;
     };
 
+    // Hide baked "shadow planes": nearly flat meshes at the bottom of the model that cover most
+    // of the car's footprint. Many Sketchfab models ship one, and it clashes with real shadows.
+    {
+      const all = new Box3().setFromObject(gltf.scene);
+      const A = all.getSize(new Vector3());
+      const up = A.y <= Math.min(A.x, A.z) ? 'y' : A.z <= A.x ? 'z' : 'x';
+      const floorBox = new Box3();
+      gltf.scene.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        floorBox.setFromObject(mesh);
+        const S = floorBox.getSize(new Vector3());
+        const axes = (['x', 'y', 'z'] as const).filter((k) => k !== up);
+        const flat = S[up] < Math.max(A.x, A.y, A.z) * 0.01;
+        const wide = axes.every((k) => S[k] > A[k] * 0.6);
+        const atBottom = Math.abs(floorBox.min[up] - all.min[up]) < Math.max(A.x, A.y, A.z) * 0.02;
+        if (flat && wide && atBottom) mesh.visible = false;
+      });
+    }
+
     // Orientation: nose to +x. Prefer headlights → rear lights; otherwise put the
     // longest horizontal axis along x. spec.yaw corrects anything left over.
     const head = find(/head ?light/i), tail = find(/(rear|tail) ?light/i);
@@ -839,8 +859,9 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     root.updateMatrixWorld(true);
 
     await yieldToMain();
-    // Fit length, sit on the ground, centre on the origin.
-    const box = new Box3().setFromObject(orient);
+    // Fit length, sit on the ground, centre on the origin (visible parts only).
+    const box = new Box3();
+    orient.traverse((o) => { if ((o as Mesh).isMesh && o.visible) box.expandByObject(o); });
     const size = box.getSize(new Vector3());
     const c = box.getCenter(new Vector3());
     orient.position.set(-c.x, -box.min.y, -c.z);
@@ -893,7 +914,12 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       // tiny parts (bolts, decals, badges) add a shadow-pass draw call each but no visible shadow
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
       const r = (mesh.geometry.boundingSphere?.radius ?? 0) * mesh.matrixWorld.getMaxScaleOnAxis();
-      mesh.castShadow = r > shadowMinRadius;
+      const mat0 = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as MeshStandardMaterial & { transmission?: number };
+      // invisible helper geometry (opacity 0) would still cast a solid shadow: drop it entirely
+      if (mat0.transparent && mat0.opacity < 0.02) mesh.visible = false;
+      // glass and other see-through parts don't throw solid shadows
+      const seeThrough = (mat0.transparent && mat0.opacity < 0.6) || (mat0.transmission ?? 0) > 0.3;
+      mesh.castShadow = r > shadowMinRadius && !seeThrough;
       if (hideRe.test(matNames(mesh)) || hideRe.test(pathNames(mesh))) mesh.visible = false;
       if (spec.recolor) {
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
@@ -957,12 +983,38 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       });
       corners.forEach((parts) => groups.push(parts));
     }
+    // Merge per corner: some models split a wheel into many pieces (tread, sidewall, rim cover,
+    // nuts…). One group per corner, pivoting on its biggest tyre piece, keeps every piece on the
+    // axle. Pieces spanning the centre line (a whole axle in one mesh) spin as an axle unit.
+    {
+      const widthLocal = new Box3().setFromObject(root).getSize(new Vector3()).z / Math.max(root.scale.x, 1e-6);
+      const merged = new Map<string, Part[]>();
+      for (const parts of groups) {
+        for (const part of parts) {
+          const c = root.worldToLocal(centerOf(part.mesh));
+          const k = Math.abs(c.z) < widthLocal * 0.15 ? (c.x > 0 ? 'FA' : 'RA') : (c.x > 0 ? 'F' : 'R') + (c.z > 0 ? 'L' : 'R');
+          if (!merged.has(k)) merged.set(k, []);
+          merged.get(k)!.push(part);
+        }
+      }
+      // an axle unit only makes sense if that axle has no separate corner wheels
+      for (const [axle, corners] of [['FA', ['FL', 'FR']], ['RA', ['RL', 'RR']]] as const) {
+        if (merged.has(axle) && corners.some((c) => merged.has(c))) {
+          merged.get(axle)!.forEach((pt) => (pt.fixed = true));
+        }
+      }
+      groups.length = 0;
+      merged.forEach((parts) => groups.push(parts));
+    }
+    const sizeOf = (m: Mesh) => new Box3().setFromObject(m).getSize(new Vector3()).length();
+
     const newWheels: Wheel[] = [];
     for (const parts of groups) {
       const spinning = parts.filter((p) => !p.fixed);
       if (!spinning.length) continue;
-      const named = (p: Part) => /tire|tyre|wheel/i.test(nearNames(p.mesh).join(' '));
-      const ref = (parts.find((p) => p.tyre && named(p)) ?? parts.find((p) => p.tyre) ?? spinning[0]).mesh;
+      // pivot on the biggest tyre-like piece (the tyre itself), falling back to the biggest piece
+      const tyres = spinning.filter((p) => p.tyre);
+      const ref = (tyres.length ? tyres : spinning).reduce((a, c) => (sizeOf(c.mesh) > sizeOf(a.mesh) ? c : a)).mesh;
       const steer = new Group();
       steer.position.copy(root.worldToLocal(centerOf(ref)));
       root.add(steer);
@@ -1003,6 +1055,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       modelIndex = index;
       renderer.toneMappingExposure = models[index].exposure ?? 1;
       activeWheels = built.wheels.length ? built.wheels : wheels;
+      container.dataset.wheels = String(built.wheels.length); // handy when tuning a new model
+      if (location.search.includes('cardebug')) (window as unknown as { __carRoot?: Object3D }).__carRoot = built.root;
       computeAnchors(built.root);
       dirty = true;
       lastMove = performance.now(); // let the new car roll for a moment
