@@ -984,6 +984,25 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       const sz = new Box3().setFromObject(gltf.scene).getSize(new Vector3());
       if (sz.z > sz.x) orient.rotation.y = Math.PI / 2;
     }
+    // Sanity checks (names can lie, e.g. mislabelled wheel groups):
+    // 1. a car is longer than it is wide; 2. headlights (or tail lights) must end up at the front (or back).
+    {
+      const visBox = () => {
+        root.updateMatrixWorld(true);
+        const bx = new Box3();
+        orient.traverse((o) => { if ((o as Mesh).isMesh && o.visible) bx.expandByObject(o); });
+        return bx;
+      };
+      let bx = visBox();
+      let sz = bx.getSize(new Vector3());
+      if (sz.z > sz.x * 1.05) {
+        orient.rotation.y += Math.PI / 2;
+        bx = visBox();
+      }
+      const mid = bx.getCenter(new Vector3()).x;
+      if (head && centerOf(head).x < mid) orient.rotation.y += Math.PI;
+      else if (!head && tail && centerOf(tail).x > mid) orient.rotation.y += Math.PI;
+    }
     orient.rotation.y += ((spec.yaw ?? 0) * Math.PI) / 180;
     root.updateMatrixWorld(true);
 
@@ -1143,6 +1162,29 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       });
       corners.forEach((parts) => groups.push(parts));
     }
+    // Strategy 3 (no usable names or materials): find wheels by shape. Wheels are round in side view
+    // (height ≈ length), wheel-sized, and sit low on the car. A mesh spanning most of the width is a
+    // whole axle (both wheels in one mesh).
+    if (!groups.some((g) => g.length)) {
+      const car = new Box3();
+      gltf.scene.traverse((o) => { if ((o as Mesh).isMesh && o.visible) car.expandByObject(o); });
+      const C = car.getSize(new Vector3());
+      const found: Part[] = [];
+      gltf.scene.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || !mesh.visible) return;
+        const b = new Box3().setFromObject(mesh);
+        const S = b.getSize(new Vector3());
+        const c = b.getCenter(new Vector3());
+        const dia = Math.max(S.x, S.y);
+        const round = Math.abs(S.x - S.y) < dia * 0.12;
+        const wheelSized = dia > C.x * 0.11 && dia < C.x * 0.22;
+        const low = c.y - car.min.y < C.y * 0.42;
+        if (round && wheelSized && low) found.push({ mesh, fixed: false, tyre: true });
+      });
+      if (found.length) groups.push(found);
+    }
+
     // Merge per corner: some models split a wheel into many pieces (tread, sidewall, rim cover,
     // nuts…). One group per corner, pivoting on its biggest tyre piece, keeps every piece on the
     // axle. Pieces spanning the centre line (a whole axle in one mesh) spin as an axle unit.
