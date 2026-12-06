@@ -79,6 +79,17 @@ const jsonLd = {
           } catch (_) {}
         };
         apply(document);
+        // A reload (including a Lite/Full switch) always starts at the top of the page: drop the
+        // section hash left by nav clicks and don't let the browser restore the old position.
+        try {
+          const nav = performance.getEntriesByType('navigation')[0];
+          if (nav && nav.type === 'reload') {
+            history.scrollRestoration = 'manual';
+            if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+            scrollTo(0, 0);
+            addEventListener('load', () => scrollTo(0, 0), { once: true });
+          }
+        } catch (_) {}
         if (!window.__themeHooked) {
           window.__themeHooked = true;
           document.addEventListener('astro:before-swap', (e) => apply(e.newDocument));

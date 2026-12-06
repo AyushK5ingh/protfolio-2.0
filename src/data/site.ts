@@ -309,7 +309,7 @@ export const toolbox: { group: string; items: string[] }[] = [
 // Finale "spec sheet": callouts drawn around the 3D car. `anchor` is the part of the car
 // each leader line points at (nose, cockpit, rear, side, frontWheel, rearWheel).
 export const specSheet: { anchor: string; side: 'left' | 'right'; label: string; value: string }[] = [
-  { anchor: 'rear', side: 'left', label: 'Power unit', value: 'TypeScript · Go · Python · Node.js' },
+  { anchor: 'rear', side: 'left', label: 'Power unit', value: 'TypeScript · Go · Python · Java · Node.js' },
   { anchor: 'side', side: 'left', label: 'Telemetry', value: 'PostgreSQL · Redis · MongoDB' },
   { anchor: 'rearWheel', side: 'left', label: 'Laps', value: '205+ commits · 40k+ lines since Aug 2026' },
   { anchor: 'nose', side: 'right', label: 'Aero package', value: 'Next.js · React · Tailwind CSS' },
