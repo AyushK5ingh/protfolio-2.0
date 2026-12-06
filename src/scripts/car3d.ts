@@ -600,8 +600,14 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   /* Adaptive quality: if frames are slow for ~2s, lower the pixel ratio;
      if still slow, fall back from the heavy model to the built-in car. */
   let slowTime = 0, sampleTime = 0, quality = 2;
+  let modelShownAt = 0; // when the current model appeared (its first seconds include GPU uploads)
   const adapt = (dt: number) => {
     if (!dt) return;
+    // loading, swapping and the first seconds of a new car hitch by design: not a slow device
+    if (loading || swapping || performance.now() - modelShownAt < 4000) {
+      sampleTime = slowTime = 0;
+      return;
+    }
     sampleTime += dt;
     if (dt > 1 / 28) slowTime += dt;
     if (sampleTime < 2) return;
@@ -614,10 +620,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       key.castShadow = false;
       groundMat.opacity = 0;
       resize();
-    } else if (modelRoot) {
-      modelRoot.visible = false;
-      car.visible = true;
-      activeWheels = wheels;
+    } else {
+      // last step: render at a lower resolution. The real car always stays (the built-in car is
+      // only a fallback for a model that fails to load).
+      renderer.setPixelRatio(0.75);
+      resize();
     }
   };
 
@@ -1478,6 +1485,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       driveG.add(built.root);
       modelRoot = built.root;
       modelIndex = index;
+      modelShownAt = performance.now();
       try { localStorage.setItem('car:last', String(index)); } catch {} // next visit continues the sequence
       renderer.toneMappingExposure = models[index].exposure ?? 1;
       shadowBoost = models[index].shadow ?? 1;

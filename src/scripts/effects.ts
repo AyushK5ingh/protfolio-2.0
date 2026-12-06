@@ -615,9 +615,6 @@ function initShortcuts(signal: AbortSignal) {
       const routes: Record<string, string> = { h: '/', a: '/#about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#contact' };
       gPressed = 0;
       if (routes[k]) location.href = routes[k];
-    } else if (k === 'c') {
-      const toggle = (window as unknown as { __petToggle?: () => boolean }).__petToggle;
-      if (toggle) toast(toggle() ? 'Cat: napping elsewhere' : 'Cat: back on duty');
     }
   }, { signal });
 }
@@ -1007,7 +1004,6 @@ function init() {
     initTilt(signal);
     initTicker(signal);
     initShortcuts(signal);
-    void import('./pet').then(({ mountPet }) => { if (!signal.aborted) onCleanup(mountPet()); });
     greet();
   };
   if ('requestIdleCallback' in window) (window as any).requestIdleCallback(later, { timeout: 2000 });
