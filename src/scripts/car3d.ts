@@ -81,6 +81,13 @@ export type ModelSpec = {
   exposure?: number;
   /** fixed body colour (e.g. "#16171a") for models whose paint did not survive export */
   paint?: string;
+  /**
+   * Per-material fixes, keyed by a regex on the material name, e.g. game-ripped cars whose body
+   * colour was set at runtime and exported as pure black: { "Coloured": { color: "#1d2026" } }
+   */
+  tune?: Record<string, { color?: string; metalness?: number; roughness?: number; lift?: number; env?: number }>;
+  /** ground-shadow strength for this model (multiplier), default 1 */
+  shadow?: number;
 };
 type Opts = {
   reduce: boolean;
@@ -432,6 +439,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   car.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).castShadow = true; });
 
   /* ---------- theme ---------- */
+  let shadowBoost = 1; // per-model ground-shadow strength
   const readTheme = () => {
     const cs = getComputedStyle(document.documentElement);
     const accent = new Color(cs.getPropertyValue('--accent').trim() || '#d2232a');
@@ -444,8 +452,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     hemi.intensity = dark ? 0.25 : 0.35;
     scene.environmentIntensity = dark ? 1.1 : 1;
     glow.color.set(dark ? 0xff5a36 : 0xff2a2a);
-    shadowMat.opacity = dark ? 0.85 : 0.55;
-    groundMat.opacity = dark ? 0.5 : 0.3;
+    shadowMat.opacity = Math.min(1, (dark ? 0.85 : 0.55) * shadowBoost);
+    if (key.castShadow) groundMat.opacity = Math.min(0.9, (dark ? 0.5 : 0.3) * shadowBoost);
     if (dark !== studioDark) {
       studioDark = dark;
       buildStudio(dark);
@@ -1103,6 +1111,21 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       const seeThrough = (mat0.transparent && mat0.opacity < 0.6) || (mat0.transmission ?? 0) > 0.3;
       mesh.castShadow = r > shadowMinRadius && !seeThrough;
       if (hideRe.test(matNames(mesh)) || hideRe.test(pathNames(mesh))) mesh.visible = false;
+      if (spec.tune) {
+        (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
+          const sm = m as MeshStandardMaterial;
+          for (const [re, t] of Object.entries(spec.tune!)) {
+            if (!new RegExp(re, 'i').test(sm.name) || sm.userData.tuned) continue;
+            if (t.color) sm.color.set(t.color);
+            if (t.metalness != null) sm.metalness = t.metalness;
+            if (t.roughness != null) sm.roughness = t.roughness;
+            if (t.lift) sm.color.multiplyScalar(t.lift); // brightens a dark texture too (colour × map)
+            if (t.env != null) sm.envMapIntensity = t.env;
+            sm.userData.tuned = true;
+            sm.needsUpdate = true;
+          }
+        });
+      }
       if (spec.recolor || spec.paint) {
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
           const sm = m as MeshStandardMaterial;
@@ -1402,6 +1425,8 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       modelIndex = index;
       try { localStorage.setItem('car:last', String(index)); } catch {} // next visit continues the sequence
       renderer.toneMappingExposure = models[index].exposure ?? 1;
+      shadowBoost = models[index].shadow ?? 1;
+      readTheme();
       activeWheels = built.wheels.length ? built.wheels : wheels;
       container.dataset.wheels = String(built.wheels.length); // handy when tuning a new model
       if (location.search.includes('cardebug')) Object.assign(window, { __carRoot: built.root, __carWheels: built.wheels });
