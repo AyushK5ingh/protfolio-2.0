@@ -83,6 +83,7 @@ export const experience: Role[] = [
       { value: '4', label: 'bugs caught pre-release' },
     ],
     stack: ['Anthropic API', 'Claude Code', 'Node.js', 'TypeScript', 'Next.js', 'PostgreSQL', 'GitHub Actions', 'Jenkins', 'Playwright'],
+    link: { label: 'Case study', href: '/work/gocomet' },
   },
   {
     company: 'Nestlé India',
