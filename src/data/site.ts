@@ -71,9 +71,10 @@ export const experience: Role[] = [
     summary:
       'I build the AI tooling that makes a whole engineering team faster: an LLM that reviews every pull request, Claude Code automation that writes and ships work, and the full-stack platform underneath.',
     points: [
-      'LLM bot that reviews every pull request against the team’s rulebook.',
+      'LLM bot on the Anthropic API that reviews every pull request against the team’s rulebook, with token-cost guardrails.',
       'Claude Code skill that turns a regression sheet into a ready-to-review PR.',
-      'Full-stack features on QA Run Board: CI ingestion, Google sign-in, run analytics.',
+      'Full-stack features on QA Run Board (Next.js, PostgreSQL): CI ingestion, Google sign-in, analytics on nightly runs.',
+      'API-driven Playwright framework for two product lines that caught 4 bugs before release.',
     ],
     metrics: [
       { value: '205+', label: 'commits shipped' },
@@ -93,8 +94,9 @@ export const experience: Role[] = [
     summary:
       'I shipped an ML system that finds bad data in enterprise datasets without a single labeled example, and the dashboard people use to act on it.',
     points: [
-      'Rules for known errors plus an Isolation Forest for unknown ones, with no labeled data.',
-      'React dashboard to review flagged records.',
+      'Hybrid detector: rules for known errors plus an Isolation Forest for unknown ones, with no labeled data.',
+      'Column-type inference that picks the right validation rules for each column.',
+      'React dashboard the governance team uses to review flagged records across 344k+ rows.',
     ],
     metrics: [
       { value: '93.8%', label: 'F1 score' },
