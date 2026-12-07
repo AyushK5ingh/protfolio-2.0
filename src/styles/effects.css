@@ -189,7 +189,6 @@ html.intro-go .hero-net {
   transform: none;
 }
 /* variants */
-.fx .others tbody tr[data-reveal],
 .fx .prs li[data-reveal],
 .fx .tools > div[data-reveal],
 .fx .plain li[data-reveal] {
@@ -532,19 +531,6 @@ html.intro-go .hero-net {
 }
 .feat:hover h3 a {
   background-size: 100% 2px;
-}
-.others tbody tr {
-  transition: background-color 0.25s;
-}
-.others tbody tr:hover {
-  background: var(--paper-2);
-}
-.others .o-name {
-  display: inline-block;
-  transition: transform 0.35s var(--ease-out);
-}
-.others tbody tr:hover .o-name {
-  transform: translateX(8px);
 }
 
 /* ---------- PR rows ---------- */

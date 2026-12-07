@@ -175,7 +175,7 @@ const REVEAL_SELECTORS = [
   '.ledger .metrics > div',
   '.ledger .points li',
   '.featured .feat',
-  '.others tbody tr',
+  '.others .tile',
   '.also',
   '.lede',
   '.prs li',

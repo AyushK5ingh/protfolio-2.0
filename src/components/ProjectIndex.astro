@@ -63,45 +63,33 @@ const pv = (p: Project) => (p.preview ? previews[p.preview] : undefined);
 </ol>
 
 <h3 class="label also">Also built</h3>
-<table class="others">
-  <thead class="visually-hidden">
-    <tr>
-      <th scope="col">Year</th>
-      <th scope="col">Project</th>
-      <th scope="col">Links</th>
-    </tr>
-  </thead>
-  <tbody>
-    {
-      others.map((p) => (
-        <tr data-preview={pv(p)}>
-          <td class="mono muted year">{p.year}</td>
-          <td>
-            <span class="o-name">{p.name}</span>
-            <span class="o-line">{p.line}</span>
-            <ul role="list" class="stack">
-              {p.stack.map((s) => (
-                <li>{s}</li>
-              ))}
-            </ul>
-          </td>
-          <td class="o-links">
+<ul role="list" class="others">
+  {
+    others.map((p) => (
+      <li class="tile" data-preview={pv(p)}>
+        <p class="t-head">
+          <a class="t-name" href={p.demo ?? p.repo} target="_blank" rel="noopener">
+            {p.name}
+          </a>
+          <span class="t-links mono">
             {p.demo && (
-              <a class="arrow" data-ext href={p.demo} target="_blank" rel="noopener">
-                Live
+              <a data-ext href={p.demo} target="_blank" rel="noopener">
+                Live ↗
               </a>
             )}
             {p.repo && (
-              <a class="arrow" data-ext href={p.repo} target="_blank" rel="noopener">
-                Code
+              <a data-ext href={p.repo} target="_blank" rel="noopener">
+                Code ↗
               </a>
             )}
-          </td>
-        </tr>
-      ))
-    }
-  </tbody>
-</table>
+          </span>
+        </p>
+        <p class="t-line">{p.line}</p>
+        <p class="t-foot mono muted">{[p.year, ...p.stack].join(' · ')}</p>
+      </li>
+    ))
+  }
+</ul>
 
 <style>
   .featured {
@@ -149,38 +137,76 @@ const pv = (p: Project) => (p.preview ? previews[p.preview] : undefined);
     margin-top: 3.5rem;
     margin-bottom: 0.75rem;
   }
+  /* "Also built": light tiles, a quick scan rather than a table */
   .others {
-    width: 100%;
-    border-collapse: collapse;
-    border-top: 1px solid var(--rule-strong);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 0.75rem;
   }
-  .others td {
-    vertical-align: top;
-    padding-block: 1.1rem;
-    border-bottom: 1px solid var(--rule);
+  .tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.95rem 1.05rem 0.85rem;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    transition:
+      border-color 0.25s var(--ease),
+      background-color 0.25s var(--ease),
+      transform 0.35s var(--ease-out);
   }
-  .year {
-    width: 4.5rem;
-    font-size: var(--step--1);
-    padding-top: 1.35rem !important;
+  .tile:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+    background: var(--paper-2);
+    transform: translateY(-2px);
   }
-  .o-name {
-    font-size: var(--step-1);
-    margin-right: 0.6rem;
+  .t-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
   }
-  .o-line {
-    display: block;
+  .t-name {
+    font-size: var(--step-0);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+  /* the whole tile opens the project */
+  .t-name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .tile:hover .t-name {
+    color: var(--accent);
+  }
+  .t-line {
+    font-size: 0.92rem;
+    line-height: 1.45;
     color: var(--muted);
-    margin-block: 0.2rem 0.4rem;
-    max-width: 38rem;
+    flex: 1;
   }
-  .o-links {
-    text-align: right;
+  .t-foot {
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    margin-top: 0.2rem;
+  }
+  .t-links {
+    display: flex;
+    gap: 0.8rem;
     white-space: nowrap;
-    padding-top: 1.35rem !important;
+    font-size: 0.72rem;
   }
-  .o-links a + a {
-    margin-left: 1.1rem;
+  /* secondary links sit above the tile-wide link */
+  .t-links a {
+    position: relative;
+    z-index: 1;
+    text-decoration: none;
+  }
+  .t-links a:hover {
+    color: var(--accent);
   }
 
   @media (max-width: 760px) {
@@ -192,22 +218,6 @@ const pv = (p: Project) => (p.preview ? previews[p.preview] : undefined);
       flex-direction: row;
       gap: 1.25rem;
       padding-top: 0;
-    }
-    .year {
-      width: 3rem;
-    }
-    .others tr {
-      display: grid;
-      grid-template-columns: 3rem 1fr;
-      border-bottom: 1px solid var(--rule);
-    }
-    .others td {
-      border: 0;
-    }
-    .o-links {
-      grid-column: 2;
-      text-align: left;
-      padding-top: 0 !important;
     }
   }
 </style>
