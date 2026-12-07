@@ -69,15 +69,26 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
     border-top: 1px solid var(--rule-strong);
     margin-top: 6rem;
   }
+  /* Exactly one screen: at the bottom of the page the footer fills the view under the sticky
+     header (3.75rem + its 1px rule). Content spreads to fit; it can only grow past one screen
+     when it physically can't fit (very short or narrow screens). */
   .reach {
-    padding-block: clamp(3rem, 7vw, 5.5rem) 2rem;
+    box-sizing: border-box;
+    min-height: calc(100svh - 3.75rem - 1px);
+    display: flex;
+    flex-direction: column;
+    padding-block: clamp(1.5rem, 6vh, 4.5rem) clamp(1rem, 3vh, 2rem);
+  }
+  /* head + links sit centred in the space above the bottom line */
+  .reach-head {
+    margin-top: auto;
   }
   .reach-head .num {
     color: var(--accent);
     margin-right: 0.4em;
   }
   .reach-head h2 {
-    font-size: clamp(2.4rem, 1.4rem + 4vw, 5rem);
+    font-size: clamp(2.2rem, min(1.4rem + 4vw, 9vh), 5rem);
     font-weight: 380;
     letter-spacing: -0.03em;
     line-height: 1;
@@ -87,16 +98,16 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
     color: var(--accent);
   }
   .reach-sub {
-    margin-top: 1rem;
-    max-width: 34rem;
+    margin-top: clamp(0.6rem, 2vh, 1rem);
+    max-width: 38rem;
     color: var(--muted);
-    font-size: var(--step-1);
+    font-size: var(--step-0);
     line-height: 1.45;
   }
   .reach-grid {
     list-style: none;
     padding: 0;
-    margin: clamp(2.2rem, 5vw, 3.5rem) 0 0;
+    margin: clamp(1.25rem, 5vh, 3.5rem) 0 0;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border-top: 1px solid var(--rule-strong);
@@ -105,7 +116,7 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
     display: grid;
     align-content: start;
     gap: 0.45rem;
-    padding: 1.1rem 1.2rem 1.3rem 0;
+    padding: clamp(0.7rem, 2.2vh, 1.1rem) 1.2rem clamp(0.8rem, 2.4vh, 1.3rem) 0;
     border-bottom: 1px solid var(--rule);
     min-width: 0;
   }
@@ -168,7 +179,8 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.6rem 1.6rem;
-    margin-top: 2.5rem;
+    margin-top: auto;
+    padding-top: clamp(1rem, 3vh, 2rem);
     font-size: var(--step--1);
     color: var(--muted);
   }
@@ -194,13 +206,31 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  /* phones: two columns for the short items, everything a size smaller */
   @media (max-width: 560px) {
-    .reach-grid {
-      grid-template-columns: 1fr;
+    .reach-head h2 {
+      font-size: clamp(2rem, 9.5vw, 2.6rem);
     }
-    .reach-email,
-    .reach-where {
-      grid-column: auto;
+    .reach-sub {
+      font-size: 0.98rem;
+    }
+    .reach-val {
+      font-size: 1.05rem;
+    }
+    .reach-email .reach-val {
+      font-size: 1.35rem;
+    }
+    .reach-item {
+      padding: 0.6rem 0.6rem 0.7rem 0;
+      gap: 0.3rem;
+    }
+    .reach-foot {
+      font-size: 0.68rem;
+      gap: 0.35rem 1rem;
+    }
+    .kbd-hint,
+    .fc-hint {
+      display: none;
     }
   }
 </style>
