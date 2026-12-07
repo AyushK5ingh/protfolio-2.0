@@ -806,6 +806,13 @@ function initStage(signal: AbortSignal) {
     return;
   }
   root.classList.remove('gate-on');
+  // every arrival on the home page (reload, Lite/Full switch) gets the same entrance as after
+  // the gate: header drops in, hero pieces rise in sequence, the drawing or car fades up
+  if (!reduce()) {
+    root.classList.add('intro-go');
+    const t = setTimeout(() => root.classList.remove('intro-go'), 2600);
+    onCleanup(() => { clearTimeout(t); root.classList.remove('intro-go'); });
+  }
   if (getMode() === 'lite') initHeroNet(signal);
   else if (rollIn) bootCarRollIn(signal);
   else initHero3D(signal);

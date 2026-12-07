@@ -50,18 +50,23 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
     const lines = [...root.querySelectorAll<HTMLElement>('.tm-l')];
     const typed = [...root.querySelectorAll<HTMLElement>('[data-type]')].map((el) => [el, el.textContent ?? ''] as const);
     typed.forEach(([el]) => (el.textContent = ''));
+    // tool names type out too
+    const toolText = new Map([...root.querySelectorAll<HTMLElement>('.tm-tool')].map((t) => [t, t.textContent ?? ''] as const));
+    toolText.forEach((_, t) => (t.textContent = ''));
     root.classList.add('is-armed'); // hides lines, tools and [OK]s until they're printed
 
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const caret = document.createElement('span');
     caret.className = 'tm-caret tm-caret-live';
 
-    async function type(el: HTMLElement, text: string, speed: number) {
-      el.after(caret);
-      for (let i = 1; i <= text.length; i++) {
+    async function type(el: HTMLElement, text: string, speed: number, step = 1) {
+      // the cursor rides inside the element being typed, so nothing around it shifts
+      for (let i = step; i < text.length + step; i += step) {
         el.textContent = text.slice(0, i);
+        el.append(caret);
         await sleep(speed + Math.random() * speed);
       }
+      caret.remove();
     }
     async function play() {
       for (const line of lines) {
@@ -73,7 +78,7 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
         const tools = [...line.querySelectorAll<HTMLElement>('.tm-tool')];
         for (const t of tools) {
           t.classList.add('is-shown');
-          await sleep(22);
+          await type(t, toolText.get(t) ?? '', 6, 2);
         }
         line.querySelector('.tm-ok')?.classList.add('is-shown');
         await sleep(tools.length ? 70 : 120);

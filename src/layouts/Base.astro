@@ -77,6 +77,8 @@ const jsonLd = {
             const mode = sessionStorage.getItem('mode');
             if (mode) doc.documentElement.dataset.mode = mode;
             if (doc === document && location.pathname === '/' && !mode) doc.documentElement.classList.add('gate-on');
+            // version already chosen: start the page entrance before the first paint (no flash)
+            if (doc === document && location.pathname === '/' && mode && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('intro-go');
           } catch (_) {}
         };
         apply(document);
