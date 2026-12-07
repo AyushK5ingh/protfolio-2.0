@@ -1,358 +1,147 @@
 ---
-// Tech stack, plain layout (Lite, phones): two candidate designs, switchable while choosing.
-// Both show every tool at a glance, highlighted; nothing needs a click.
-//   tower:    F1 live-timing tower, one row per category with its tools inline
-//   terminal: pit-wall terminal that prints the whole stack, sector by sector
+// Tech stack, plain layout (Lite, phones): a pit-wall terminal that types the whole stack out
+// the first time it comes on screen, then leaves every tool visible at a glance.
+// The full text is in the HTML (readable without JS); the script only animates it.
 import { specSheet } from '../data/site';
 
 const groups = specSheet.map((c) => {
   const [f1, cat] = c.label.split(' · ');
-  return { f1, cat: cat ?? f1, items: c.value.split(' · '), key: (cat ?? f1).toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '') };
+  return { f1, cat: cat ?? f1, items: c.value.split(' · ') };
 });
-// AI leads: it's the focus of the work
-const order = ['ai', 'languages', 'backend', 'frontend', 'data-ml', 'testing-infra'];
-const ranked = [...groups].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-const gaps = ['LEADER', '+0.112', '+0.287', '+0.403', '+0.659', '+0.918'];
 const total = groups.reduce((n, g) => n + g.items.length, 0);
-let lineNo = 0;
 ---
 
-<div class="stackshow" data-stackshow>
-  <div class="ss-switch mono" role="tablist" aria-label="Choose a layout">
-    <span class="muted">View</span>
-    <button type="button" role="tab" data-ss-view="tower" aria-selected="true">Timing tower</button>
-    <button type="button" role="tab" data-ss-view="terminal" aria-selected="false">Pit-wall terminal</button>
+<div class="term" data-term>
+  <div class="tm-bar mono">
+    <span class="tm-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span>pit-wall@aks16 — team radio</span>
+    <span class="tm-rec"><i></i>REC</span>
   </div>
-
-  <!-- 1. Timing tower -->
-  <div class="tower" data-ss-panel="tower">
-    <div class="tw-head mono">
-      <span class="tw-live"><i></i>LIVE TIMING</span>
-      <span>AKS16 GRAND PRIX</span>
-      <span class="tw-lap">LAP <b>26</b>/26</span>
-    </div>
-    <ol class="tw-rows" role="list">
-      {
-        ranked.map((g, i) => (
-          <li class="tw-row" style={`--r:${i}`}>
-            <span class="tw-pos mono">P{i + 1}</span>
-            <span class="tw-team" aria-hidden="true" />
-            <span class="tw-who">
-              <span class="tw-name mono">{g.cat}</span>
-              <span class="tw-f1 mono">{g.f1}</span>
-            </span>
-            <ul class="tw-tools" role="list">
-              {g.items.map((t) => (
-                <li>{t}</li>
-              ))}
-            </ul>
-            <span class="tw-time">
-              <span class="tw-sectors" aria-hidden="true">
-                <i style={`--d:${(i * 0.37) % 2}s`} />
-                <i style={`--d:${(i * 0.61 + 0.5) % 2.4}s`} />
-                <i style={`--d:${(i * 0.83 + 1.1) % 2.8}s`} />
-              </span>
-              <span class="tw-gap mono">{gaps[i]}</span>
-            </span>
-          </li>
-        ))
-      }
-    </ol>
-    <p class="tw-foot mono">
-      <span class="s-p"></span> best overall <span class="s-g"></span> personal best <span class="s-y"></span> on pace
-      <span class="tw-total">{total} components on the grid</span>
+  <div class="tm-screen mono">
+    <p class="tm-l"><span class="tm-dim">ENGINEER:</span> <span data-type>full systems check, all sectors.</span></p>
+    <p class="tm-l"><span class="tm-ps">&gt;</span> <span class="tm-cmd" data-type>stack --all</span></p>
+    {
+      groups.map((g) => (
+        <p class="tm-l tm-sector">
+          <span class="tm-key" data-type>{`${g.f1.toLowerCase()}/${g.cat.toLowerCase()}`}</span>
+          <span class="tm-tools">
+            {g.items.map((t) => (
+              <span class="tm-tool">{t}</span>
+            ))}
+          </span>
+          <span class="tm-ok">[OK]</span>
+        </p>
+      ))
+    }
+    <p class="tm-l">
+      <span class="tm-dim">DRIVER:</span> <span data-type>{`copy, ${total} components, all green.`}</span>
+      <span class="tm-end"><span class="tm-ps">&gt;</span> <span class="tm-caret"></span></span>
     </p>
-  </div>
-
-  <!-- 2. Pit-wall terminal -->
-  <div class="term" data-ss-panel="terminal" hidden>
-    <div class="tm-bar mono">
-      <span class="tm-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>pit-wall@aks16 — team radio</span>
-      <span class="tm-rec"><i></i>REC</span>
-    </div>
-    <div class="tm-screen mono">
-      <p class="tm-l" style={`--n:${lineNo++}`}><span class="tm-dim">ENGINEER:</span> full systems check, all sectors.</p>
-      <p class="tm-l" style={`--n:${lineNo++}`}><span class="tm-ps">&gt;</span> <span class="tm-cmd">stack --all</span></p>
-      {
-        groups.map((g) => (
-          <p class="tm-l tm-sector" style={`--n:${lineNo++}`}>
-            <span class="tm-key">{g.f1.toLowerCase()}<span class="tm-dim">/</span>{g.cat.toLowerCase()}</span>
-            <span class="tm-tools">
-              {g.items.map((t) => (
-                <span class="tm-tool">{t}</span>
-              ))}
-            </span>
-            <span class="tm-ok">[OK]</span>
-          </p>
-        ))
-      }
-      <p class="tm-l" style={`--n:${lineNo++}`}>
-        <span class="tm-dim">DRIVER:</span> copy, {total} components, all green. <span class="tm-ps">&gt;</span> <span class="tm-caret"></span>
-      </p>
-    </div>
   </div>
 </div>
 
 <script>
-  function initStackShow() {
-    const root = document.querySelector<HTMLElement>('[data-stackshow]');
+  function initTerm() {
+    const root = document.querySelector<HTMLElement>('[data-term]');
     if (!root || root.dataset.ready) return;
     root.dataset.ready = '1';
-    const setView = (v: string) => {
-      root.querySelectorAll<HTMLElement>('[data-ss-panel]').forEach((p) => (p.hidden = p.dataset.ssPanel !== v));
-      root.querySelectorAll<HTMLElement>('[data-ss-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ssView === v)));
-      try { localStorage.setItem('stackshow', v); } catch {}
-    };
-    root.querySelectorAll<HTMLElement>('[data-ss-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.ssView!)));
-    // animations (sector lights, terminal print-out) run only once the section is on screen
-    const io = new IntersectionObserver(([e]) => {
-      root.classList.toggle('is-on', e.isIntersecting);
-      if (e.isIntersecting) root.classList.add('was-on');
-    });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // everything shows at once
+
+    const lines = [...root.querySelectorAll<HTMLElement>('.tm-l')];
+    const typed = [...root.querySelectorAll<HTMLElement>('[data-type]')].map((el) => [el, el.textContent ?? ''] as const);
+    typed.forEach(([el]) => (el.textContent = ''));
+    root.classList.add('is-armed'); // hides lines, tools and [OK]s until they're printed
+
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const caret = document.createElement('span');
+    caret.className = 'tm-caret tm-caret-live';
+
+    async function type(el: HTMLElement, text: string, speed: number) {
+      el.after(caret);
+      for (let i = 1; i <= text.length; i++) {
+        el.textContent = text.slice(0, i);
+        await sleep(speed + Math.random() * speed);
+      }
+    }
+    async function play() {
+      for (const line of lines) {
+        line.classList.add('is-shown');
+        for (const [el, text] of typed.filter(([el]) => line.contains(el))) {
+          await type(el, text, el.classList.contains('tm-cmd') ? 40 : 7);
+          if (el.classList.contains('tm-cmd')) await sleep(220); // the "enter" beat
+        }
+        const tools = [...line.querySelectorAll<HTMLElement>('.tm-tool')];
+        for (const t of tools) {
+          t.classList.add('is-shown');
+          await sleep(22);
+        }
+        line.querySelector('.tm-ok')?.classList.add('is-shown');
+        await sleep(tools.length ? 70 : 120);
+      }
+      caret.remove();
+      root.classList.remove('is-armed');
+    }
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        play();
+      },
+      { threshold: 0.35 },
+    );
     io.observe(root);
-    let saved = 'tower';
-    try { saved = new URLSearchParams(location.search).get('stack') ?? localStorage.getItem('stackshow') ?? 'tower'; } catch {}
-    setView(saved === 'terminal' ? 'terminal' : 'tower');
   }
-  document.addEventListener('astro:page-load', initStackShow);
+  document.addEventListener('astro:page-load', initTerm);
 </script>
 
 <style>
-  .stackshow {
-    margin-top: 1.5rem;
-    --f1-bg: #15151e;
-    --f1-row: #1c1c27;
-    --f1-line: #2a2a38;
-    --f1-ink: #f4f4f7;
-    --f1-dim: #9a9aab;
-    --s-purple: #b34cff;
-    --s-green: #21d07a;
-    --s-yellow: #f5c518;
-  }
-  .ss-switch {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.72rem;
-    margin-bottom: 0.8rem;
-  }
-  .ss-switch button {
-    all: unset;
-    cursor: pointer;
-    padding: 0.3rem 0.65rem;
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    color: var(--muted);
-  }
-  .ss-switch button[aria-selected='true'] {
-    color: var(--paper);
-    background: var(--ink);
-    border-color: var(--ink);
-  }
-  .ss-switch button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  /* ---------- 1. Timing tower ---------- */
-  .tower {
-    background: var(--f1-bg);
-    color: var(--f1-ink);
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 18px 50px -24px rgb(0 0 0 / 0.6);
-  }
-  .tw-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 1rem;
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    background: linear-gradient(90deg, #e10600, #b30500);
-    color: #fff;
-  }
-  .tw-live {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5em;
-    font-weight: 600;
-  }
-  .tw-live i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #fff;
-    animation: blink 1.2s steps(2, jump-none) infinite;
-  }
-  .tw-rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .tw-row {
-    display: grid;
-    grid-template-columns: 2.4rem 4px 9.5rem minmax(0, 1fr) 7.5rem;
-    align-items: center;
-    gap: 0.9rem;
-    padding: 0.6rem 1rem;
-    transition: background-color 0.2s;
-  }
-  .tw-row:nth-child(even) {
-    background: var(--f1-row);
-  }
-  .tw-row + .tw-row {
-    border-top: 1px solid var(--f1-line);
-  }
-  .tw-row:hover {
-    background: #242432;
-  }
-  .tw-pos {
-    font-weight: 700;
-    font-size: 0.85rem;
-  }
-  .tw-team {
-    align-self: stretch;
-    width: 4px;
-    border-radius: 2px;
-    background: var(--accent);
-  }
-  .tw-who {
-    display: grid;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-  .tw-name {
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .tw-f1 {
-    font-size: 0.62rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--f1-dim);
-  }
-  .tw-tools {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-  .tw-tools li {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    line-height: 1;
-    padding: 0.36rem 0.55rem;
-    border-radius: 3px;
-    color: #fff;
-    background: var(--f1-line);
-    border: 1px solid #3a3a4c;
-    transition:
-      background-color 0.2s,
-      border-color 0.2s;
-  }
-  .tw-row:first-child .tw-tools li {
-    border-color: color-mix(in srgb, var(--s-purple) 55%, #3a3a4c);
-  }
-  .tw-tools li:hover {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .tw-time {
-    display: grid;
-    justify-items: end;
-    gap: 0.35rem;
-  }
-  .tw-sectors {
-    display: flex;
-    gap: 3px;
-  }
-  .tw-sectors i {
-    width: 1.5rem;
-    height: 0.36rem;
-    border-radius: 1px;
-    background: var(--s-yellow);
-    animation: sector 6s var(--d, 0s) infinite steps(1, end);
-    animation-play-state: paused;
-  }
-  .stackshow.is-on .tw-sectors i {
-    animation-play-state: running;
-  }
-  .tw-row:first-child .tw-sectors i:nth-child(2) {
-    animation-name: sector-best;
-  }
-  .tw-gap {
-    font-size: 0.76rem;
-    color: var(--f1-dim);
-  }
-  .tw-row:first-child .tw-gap {
-    color: var(--s-purple);
-    font-weight: 700;
-  }
-  .tw-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 0.6rem;
-    padding: 0.55rem 1rem 0.65rem;
-    font-size: 0.64rem;
-    letter-spacing: 0.06em;
-    color: var(--f1-dim);
-    border-top: 1px solid var(--f1-line);
-  }
-  .tw-foot > span:not(.tw-total) {
-    display: inline-block;
-    width: 0.9rem;
-    height: 0.3rem;
-    border-radius: 1px;
-  }
-  .tw-total {
-    margin-left: auto;
-  }
-  .s-p { background: var(--s-purple); }
-  .s-g { background: var(--s-green); }
-  .s-y { background: var(--s-yellow); }
-  /* rows slide in like a timing tower updating, the first time it comes on screen */
-  .stackshow:not(.was-on) .tw-row {
-    opacity: 0;
-    transform: translateX(-12px);
-  }
-  .tw-row {
-    transition:
-      opacity 0.45s var(--ease-out) calc(var(--r) * 70ms),
-      transform 0.45s var(--ease-out) calc(var(--r) * 70ms),
-      background-color 0.2s;
-  }
-
-  @keyframes sector {
-    0% { background: var(--s-yellow); }
-    35% { background: var(--s-green); }
-    70% { background: var(--s-yellow); }
-    85% { background: var(--s-purple); }
-  }
-  @keyframes sector-best {
-    0% { background: var(--s-purple); }
-    50% { background: var(--s-green); }
-    75% { background: var(--s-purple); }
-  }
-  @keyframes blink {
-    50% { opacity: 0.2; }
-  }
-
-  /* ---------- 2. Pit-wall terminal ---------- */
+  /* terminal palette per theme: phosphor green on black in dark mode, a light
+     "printed telemetry" screen in light mode */
   .term {
-    background: #0b0f0c;
-    color: #c9f5d6;
+    --t-bg: #0b0f0c;
+    --t-bar: #111813;
+    --t-line: #1d2a21;
+    --t-dash: #1f3024;
+    --t-ink: #c9f5d6;
+    --t-dim: #6f8f78;
+    --t-dim2: #7fa38a;
+    --t-tool: #7dffb0;
+    --t-tool-bg: rgb(40 200 100 / 0.08);
+    --t-tool-line: rgb(40 200 100 / 0.28);
+    --t-key: #febc2e;
+    --t-ok: #28c840;
+    --t-cmd: #ffffff;
+    --t-glow: rgb(60 220 120 / 0.3);
+    --t-scan: rgb(255 255 255 / 0.025);
+    --t-hover-ink: #0b0f0c;
+  }
+  :global(:root:not([data-theme='dark'])) .term {
+    --t-bg: #fbfaf8;
+    --t-bar: #f1eeea;
+    --t-line: #e3ddd7;
+    --t-dash: #e6e0da;
+    --t-ink: #1d2420;
+    --t-dim: #7b847e;
+    --t-dim2: #6d7670;
+    --t-tool: #0f6b39;
+    --t-tool-bg: rgb(22 140 75 / 0.07);
+    --t-tool-line: rgb(22 140 75 / 0.3);
+    --t-key: #b06a00;
+    --t-ok: #148a45;
+    --t-cmd: #111111;
+    --t-glow: transparent;
+    --t-scan: rgb(0 0 0 / 0.02);
+    --t-hover-ink: #ffffff;
+    --t-shadow: rgb(0 0 0 / 0.15);
+  }
+  .term {
+    margin-top: 1.5rem;
+    background: var(--t-bg);
+    color: var(--t-ink);
     border-radius: 10px;
     overflow: hidden;
-    border: 1px solid #1d2a21;
-    box-shadow: 0 18px 50px -24px rgb(0 0 0 / 0.6);
+    border: 1px solid var(--t-line);
+    box-shadow: 0 18px 50px -24px var(--t-shadow, rgb(0 0 0 / 0.6));
   }
   .tm-bar {
     display: flex;
@@ -360,9 +149,9 @@ let lineNo = 0;
     gap: 0.9rem;
     padding: 0.6rem 0.9rem;
     font-size: 0.7rem;
-    color: #7fa38a;
-    background: #111813;
-    border-bottom: 1px solid #1d2a21;
+    color: var(--t-dim2);
+    background: var(--t-bar);
+    border-bottom: 1px solid var(--t-line);
   }
   .tm-dots {
     display: flex;
@@ -395,19 +184,12 @@ let lineNo = 0;
     font-size: 0.8rem;
     line-height: 1.5;
     background:
-      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px),
-      radial-gradient(ellipse at 50% 0%, rgb(40 200 100 / 0.08), transparent 70%);
+      repeating-linear-gradient(0deg, var(--t-scan) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at 50% 0%, var(--t-tool-bg), transparent 70%);
   }
   .tm-l {
     margin: 0 0 0.35rem;
-    text-shadow: 0 0 6px rgb(60 220 120 / 0.3);
-  }
-  /* print-out: each line appears in turn the first time the terminal is on screen */
-  .stackshow:not(.was-on) .tm-l {
-    opacity: 0;
-  }
-  .tm-l {
-    transition: opacity 0.01s linear calc(var(--n) * 140ms);
+    text-shadow: 0 0 6px var(--t-glow);
   }
   .tm-sector {
     display: grid;
@@ -415,10 +197,10 @@ let lineNo = 0;
     align-items: start;
     gap: 0.9rem;
     padding: 0.45rem 0;
-    border-top: 1px dashed #1f3024;
+    border-top: 1px dashed var(--t-dash);
   }
   .tm-key {
-    color: #febc2e;
+    color: var(--t-key);
     padding-top: 0.2rem;
   }
   .tm-tools {
@@ -431,41 +213,54 @@ let lineNo = 0;
     line-height: 1;
     padding: 0.34rem 0.5rem;
     border-radius: 3px;
-    color: #7dffb0;
-    background: rgb(40 200 100 / 0.08);
-    border: 1px solid rgb(40 200 100 / 0.28);
+    color: var(--t-tool);
+    background: var(--t-tool-bg);
+    border: 1px solid var(--t-tool-line);
     text-shadow: none;
+    transition:
+      opacity 0.15s,
+      transform 0.25s var(--ease-out),
+      background-color 0.15s,
+      color 0.15s;
   }
   .tm-tool:hover {
-    color: #0b0f0c;
-    background: #28c840;
+    color: var(--t-hover-ink);
+    background: var(--t-ok);
   }
-  .tm-dim { color: #6f8f78; }
-  .tm-ok { color: #28c840; font-weight: 700; padding-top: 0.2rem; }
-  .tm-ps { color: #febc2e; }
-  .tm-cmd { color: #fff; }
+  .tm-dim { color: var(--t-dim); }
+  .tm-ok { color: var(--t-ok); font-weight: 700; padding-top: 0.2rem; }
+  .tm-ps { color: var(--t-key); }
+  .tm-end { margin-left: 0.6em; }
+  .tm-cmd { color: var(--t-cmd); }
   .tm-caret {
     display: inline-block;
     width: 0.55em;
     height: 1em;
     vertical-align: -0.15em;
-    background: #c9f5d6;
+    background: var(--t-ink);
     animation: blink 1s steps(2, jump-none) infinite;
+  }
+  .tm-caret-live {
+    margin-left: 1px;
+    animation: none;
+  }
+  @keyframes blink {
+    50% { opacity: 0.2; }
+  }
+
+  /* before printing: lines take their space (no layout jump) but stay invisible */
+  .term.is-armed .tm-l:not(.is-shown),
+  .term.is-armed .tm-tool:not(.is-shown),
+  .term.is-armed .tm-ok:not(.is-shown),
+  .term.is-armed .tm-end {
+    visibility: hidden;
+  }
+  .term.is-armed .tm-tool:not(.is-shown) {
+    opacity: 0;
+    transform: translateY(4px);
   }
 
   @media (max-width: 900px) {
-    .tw-row {
-      grid-template-columns: 2.2rem 4px minmax(0, 1fr) auto;
-      gap: 0.55rem 0.7rem;
-      padding-inline: 0.75rem;
-    }
-    .tw-tools {
-      grid-column: 3 / -1;
-      grid-row: 2;
-    }
-    .tw-head > span:nth-child(2) {
-      display: none;
-    }
     .tm-sector {
       grid-template-columns: minmax(0, 1fr) auto;
     }
@@ -478,16 +273,9 @@ let lineNo = 0;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tw-sectors i,
-    .tw-live i,
     .tm-rec i,
     .tm-caret {
       animation: none;
-    }
-    .stackshow:not(.was-on) .tw-row,
-    .stackshow:not(.was-on) .tm-l {
-      opacity: 1;
-      transform: none;
     }
   }
 </style>
