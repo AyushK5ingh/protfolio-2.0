@@ -55,6 +55,65 @@ const parts = (c: (typeof specSheet)[number]) => {
   </div>
 </section>
 
+<script>
+  // Full version (pinned showroom): the callouts around the car type themselves out the first
+  // time the section comes on screen. Lite has its own typing terminal (StackShow).
+  function initCalloutTyping() {
+    const finale = document.querySelector<HTMLElement>('#spec.finale');
+    if (!finale || finale.dataset.typed) return;
+    const pinned =
+      document.documentElement.dataset.mode !== 'lite' &&
+      matchMedia('(min-width: 1100px) and (prefers-reduced-motion: no-preference)').matches;
+    if (!pinned) return;
+    finale.dataset.typed = '1';
+    const fin = finale;
+    const left = [...fin.querySelectorAll<HTMLElement>('.callouts-left .callout')];
+    const right = [...fin.querySelectorAll<HTMLElement>('.callouts-right .callout')];
+    // alternate sides so the whole car fills in, not one column after the other
+    const order = left.flatMap((c, i) => (right[i] ? [c, right[i]] : [c]));
+    const parts = order.map((c) => {
+      const els = [...c.querySelectorAll<HTMLElement>('.c-f1, .c-sep, .c-cat, .chip')];
+      return { c, els: els.map((el) => [el, el.textContent ?? ''] as const) };
+    });
+    parts.forEach((p) => p.els.forEach(([el]) => (el.textContent = '')));
+    fin.classList.add('is-typing');
+
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const caret = document.createElement('span');
+    caret.className = 'co-caret';
+    async function typeCallout(p: (typeof parts)[number]) {
+      p.c.classList.add('is-typed');
+      for (const [el, text] of p.els) {
+        const chip = el.classList.contains('chip');
+        for (let i = chip ? 2 : 1; i < text.length + (chip ? 2 : 1); i += chip ? 2 : 1) {
+          el.textContent = text.slice(0, i);
+          el.append(caret);
+          await sleep(chip ? 8 : 15);
+        }
+      }
+      caret.remove();
+    }
+    async function play() {
+      for (const p of parts) {
+        await typeCallout(p);
+        await sleep(90);
+      }
+      fin.classList.remove('is-typing');
+    }
+    const stage = fin.querySelector('.finale-stage') ?? fin;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        play();
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(stage);
+  }
+  document.addEventListener('astro:page-load', initCalloutTyping);
+</script>
+
 <style>
   .finale {
     position: relative;
@@ -222,6 +281,21 @@ const parts = (c: (typeof specSheet)[number]) => {
     }
     :global(html:not([data-mode='lite'])) .chip + .chip::before {
       content: ' · ';
+    }
+    /* typing: callouts stay hidden until their turn, then fill in letter by letter */
+    :global(html:not([data-mode='lite'])) .finale.is-typing .callout:not(.is-typed) {
+      visibility: hidden;
+    }
+    :global(html:not([data-mode='lite'])) .finale.is-typing .chip:empty {
+      display: none;
+    }
+    :global(html:not([data-mode='lite'])) .finale :global(.co-caret) {
+      display: inline-block;
+      width: 0.5em;
+      height: 0.95em;
+      margin-left: 1px;
+      vertical-align: -0.12em;
+      background: var(--accent);
     }
     :global(html:not([data-mode='lite'])) .callouts {
       display: grid;
