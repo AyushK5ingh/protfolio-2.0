@@ -96,6 +96,7 @@ export const experience: Role[] = [
     points: [
       'Hybrid detector: rules for known errors plus an Isolation Forest for unknown ones, with no labeled data.',
       'Column-type inference that picks the right validation rules for each column.',
+      'Validated on 3 datasets: 99.5% accuracy on training data and 99.3% on data it had never seen.',
       'React dashboard the governance team uses to review flagged records across 344k+ rows.',
     ],
     metrics: [
