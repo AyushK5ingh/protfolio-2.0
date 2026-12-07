@@ -4,6 +4,12 @@
 import { profile, specSheet, raceCraft } from '../data/site';
 const left = specSheet.filter((s) => s.side === 'left');
 const right = specSheet.filter((s) => s.side === 'right');
+// card order in the plain layout (lite, phones): left column first, then right
+const num = (c: (typeof specSheet)[number]) => String(specSheet.indexOf(c) + 1).padStart(2, '0');
+const parts = (c: (typeof specSheet)[number]) => {
+  const [f1, cat] = c.label.split(' · ');
+  return { f1, cat: cat ?? f1, items: c.value.split(' · ') };
+};
 ---
 
 <section id="spec" class="finale" aria-labelledby="spec-h">
@@ -21,8 +27,9 @@ const right = specSheet.filter((s) => s.side === 'right');
       {
         left.map((c) => (
           <li class="callout" data-anchor={c.anchor}>
-            <span class="label">{c.label}</span>
-            <span class="val">{c.value}</span>
+            <span class="label"><span class="c-num">{num(c)}</span><span class="c-f1">{parts(c).f1}</span><span class="c-sep"> · </span><span class="c-cat">{parts(c).cat}</span></span>
+            <span class="c-title">{parts(c).cat}</span>
+            <span class="val">{parts(c).items.map((t) => <span class="chip">{t}</span>)}</span>
           </li>
         ))
       }
@@ -31,8 +38,9 @@ const right = specSheet.filter((s) => s.side === 'right');
       {
         right.map((c) => (
           <li class="callout" data-anchor={c.anchor}>
-            <span class="label">{c.label}</span>
-            <span class="val">{c.value}</span>
+            <span class="label"><span class="c-num">{num(c)}</span><span class="c-f1">{parts(c).f1}</span><span class="c-sep"> · </span><span class="c-cat">{parts(c).cat}</span></span>
+            <span class="c-title">{parts(c).cat}</span>
+            <span class="val">{parts(c).items.map((t) => <span class="chip">{t}</span>)}</span>
           </li>
         ))
       }
@@ -52,7 +60,7 @@ const right = specSheet.filter((s) => s.side === 'right');
   }
   .finale-stage {
     position: relative;
-    padding: 3rem var(--gutter);
+    padding: 2rem var(--gutter);
     max-width: var(--max);
     margin-inline: auto;
   }
@@ -79,31 +87,107 @@ const right = specSheet.filter((s) => s.side === 'right');
     margin-top: 0.4rem;
     color: var(--muted);
   }
-  .callouts {
-    list-style: none;
-    padding: 0;
-    margin: 2rem 0 0;
+  /* Plain layout (lite, phones, reduced motion): a 3 × 2 grid of cards, tools as chips */
+  .finale-stage {
     display: grid;
-    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+    align-content: start;
+  }
+  .finale-head,
+  .finale-foot {
+    grid-column: 1 / -1;
+  }
+  .finale-head {
+    margin-bottom: 0.6rem;
+  }
+  .callouts {
+    display: contents;
+    list-style: none;
   }
   .callout {
-    border-top: 1px solid var(--rule-strong);
-    padding-top: 0.6rem;
-    display: grid;
-    gap: 0.25rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 1rem 1.1rem 1.1rem;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 55%);
+    overflow: hidden;
+    transition:
+      border-color 0.25s var(--ease),
+      transform 0.35s var(--ease-out);
+  }
+  /* a thin racing stripe along the top edge */
+  .callout::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--sunset, var(--accent));
+    transform: scaleX(0.18);
+    transform-origin: left;
+    transition: transform 0.5s var(--ease-out);
+  }
+  .callout:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+    transform: translateY(-2px);
+  }
+  .callout:hover::before {
+    transform: scaleX(1);
   }
   .callout .label {
-    color: var(--accent);
+    color: var(--muted);
+    font-size: 0.68rem;
   }
-  .callout .val {
-    font-size: var(--step-0);
-    line-height: 1.4;
+  .c-num {
+    color: var(--accent);
+    margin-right: 0.6em;
+  }
+  .c-sep,
+  .c-cat {
+    display: none;
+  }
+  .c-title {
+    font-size: var(--step-1);
+    line-height: 1.15;
+  }
+  .val {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    padding: 0.38rem 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    color: var(--ink);
+    background: var(--paper);
+    white-space: nowrap;
+  }
+  .callout:hover .chip {
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--rule));
   }
   .finale-craft {
     font-size: 0.68rem;
   }
+  @media (max-width: 1020px) {
+    .finale-stage {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 600px) {
+    .finale-stage {
+      grid-template-columns: 1fr;
+    }
+  }
   .finale-foot {
-    margin-top: 2.5rem;
+    margin-top: 0.8rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -190,7 +274,47 @@ const right = specSheet.filter((s) => s.side === 'right');
     :global(html:not([data-mode='lite'])) .finale-head h2 {
       font-size: clamp(2.4rem, 1.2rem + 3.4vw, 4.6rem);
     }
+    :global(html:not([data-mode='lite'])) .finale-stage {
+      display: block;
+    }
+    :global(html:not([data-mode='lite'])) .callout {
+      display: grid;
+      gap: 0.25rem;
+      border: 0;
+      border-top: 1px solid var(--rule-strong);
+      border-radius: 0;
+      background: none;
+      overflow: visible;
+      transform: none;
+    }
+    :global(html:not([data-mode='lite'])) .callout::before,
+    :global(html:not([data-mode='lite'])) .c-num,
+    :global(html:not([data-mode='lite'])) .c-title {
+      display: none;
+    }
+    :global(html:not([data-mode='lite'])) .c-sep,
+    :global(html:not([data-mode='lite'])) .c-cat {
+      display: inline;
+    }
+    :global(html:not([data-mode='lite'])) .callout .label {
+      color: var(--accent);
+      font-size: var(--step--1);
+    }
+    :global(html:not([data-mode='lite'])) .val {
+      display: block;
+      font-size: var(--step-0);
+      line-height: 1.4;
+    }
+    :global(html:not([data-mode='lite'])) .chip {
+      all: unset;
+    }
+    :global(html:not([data-mode='lite'])) .chip + .chip::before {
+      content: ' · ';
+    }
     :global(html:not([data-mode='lite'])) .callouts {
+      display: grid;
+      list-style: none;
+      padding: 0;
       position: absolute;
       top: max(31vh, 17rem);
       width: min(17rem, 19vw);

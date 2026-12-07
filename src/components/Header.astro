@@ -91,6 +91,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
     gap: 1.6rem;
   }
   nav a {
+    white-space: nowrap;
     font-family: var(--mono);
     font-size: var(--step--1);
     text-decoration: none;
@@ -208,9 +209,13 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
     .mt-opt {
       padding: 0 0.4rem;
     }
+    /* links scroll sideways instead of wrapping or being cut off */
     nav {
+      flex: 1 1 auto;
+      min-width: 0;
       overflow-x: auto;
       scrollbar-width: none;
+      mask-image: linear-gradient(90deg, #000 85%, transparent);
     }
     nav li:nth-child(3):not(.nav-indicator) {
       display: none;
