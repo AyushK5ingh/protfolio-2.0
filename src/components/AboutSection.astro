@@ -1,7 +1,7 @@
 ---
-// Full "About" on the home page (one-page site): background, education, recognition, toolbox.
+// Full "About" on the home page (one-page site): background, education, recognition.
 import Section from './Section.astro';
-import { profile, education, achievements, certifications, toolbox, experience } from '../data/site';
+import { education, achievements, certifications, toolbox, experience } from '../data/site';
 ---
 
 <Section id="about" num="04" label="About" stat={{ value: '300+', label: 'DSA problems solved in C++' }} stream={toolbox.flatMap((g) => g.items)} title="Hello. I’m Ayush, a software engineer in Bengaluru.">
@@ -47,23 +47,6 @@ import { profile, education, achievements, certifications, toolbox, experience }
     </div>
   </div>
 
-  <section class="toolbox" aria-labelledby="tool-h">
-    <h3 id="tool-h" class="label sub">Toolbox</h3>
-    <p class="intro muted">The tools I use, grouped. No percentages: I’d rather show the work.</p>
-    <dl class="tools">
-      {
-        toolbox.map((t) => (
-          <div>
-            <dt class="label">{t.group}</dt>
-            <dd>{t.items.join(', ')}</dd>
-          </div>
-        ))
-      }
-    </dl>
-    <p class="resume">
-      <a class="arrow" data-ext href={profile.resume} target="_blank" rel="noopener">Full résumé</a>
-    </p>
-  </section>
 </Section>
 
 <style>
@@ -98,35 +81,9 @@ import { profile, education, achievements, certifications, toolbox, experience }
   .plain li:first-child {
     border-top: 1px solid var(--rule);
   }
-  .toolbox {
-    margin-top: clamp(2.5rem, 5vw, 3.5rem);
-  }
-  .intro {
-    margin-bottom: 1.2rem;
-  }
-  .tools > div {
-    display: grid;
-    grid-template-columns: 8rem 1fr;
-    gap: 1rem;
-    padding-block: 0.7rem;
-    border-bottom: 1px solid var(--rule);
-    align-items: baseline;
-  }
-  .tools > div:first-child {
-    border-top: 1px solid var(--rule-strong);
-  }
-  .resume {
-    margin-top: 1.5rem;
-  }
   @media (max-width: 900px) {
     .about-grid {
       grid-template-columns: 1fr;
-    }
-  }
-  @media (max-width: 760px) {
-    .tools > div {
-      grid-template-columns: 1fr;
-      gap: 0.2rem;
     }
   }
 </style>

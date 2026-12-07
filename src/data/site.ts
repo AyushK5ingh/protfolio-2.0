@@ -308,14 +308,17 @@ export const toolbox: { group: string; items: string[] }[] = [
   { group: 'Concepts', items: ['Data structures & algorithms', 'System design', 'Microservices', 'OOP', 'Agile'] },
 ];
 
-// Finale "spec sheet": callouts drawn around the 3D car. `anchor` is the part of the car
-// each leader line points at (nose, cockpit, rear, side, frontWheel, rearWheel).
+// Finale "spec sheet": the toolbox, drawn as callouts around the 3D car. `anchor` is the part of
+// the car each leader line points at (nose, cockpit, rear, side, frontWheel, rearWheel).
+const tools = (...groups: string[]) =>
+  [...new Set(groups.flatMap((g) => toolbox.find((t) => t.group === g)?.items ?? []))].join(' · ');
 export const specSheet: { anchor: string; side: 'left' | 'right'; label: string; value: string }[] = [
-  { anchor: 'rear', side: 'left', label: 'Power unit', value: 'TypeScript · Go · Python · Java · Node.js' },
-  { anchor: 'side', side: 'left', label: 'Telemetry', value: 'PostgreSQL · Redis · MongoDB' },
-  { anchor: 'rearWheel', side: 'left', label: 'Laps', value: '205+ commits · 40k+ lines since Aug 2026' },
-  { anchor: 'nose', side: 'right', label: 'Aero package', value: 'Next.js · React · Tailwind CSS' },
-  { anchor: 'cockpit', side: 'right', label: 'Pit wall', value: 'Anthropic API · Claude Code · OpenAI API' },
-  { anchor: 'frontWheel', side: 'right', label: 'Podiums', value: '14 open-source PRs merged · OpenCost, freeCodeCamp' },
+  { anchor: 'rear', side: 'left', label: 'Power unit · Languages', value: tools('Languages') },
+  { anchor: 'side', side: 'left', label: 'Gearbox · Backend', value: tools('Backend') },
+  { anchor: 'rearWheel', side: 'left', label: 'Telemetry · Data & ML', value: tools('Data', 'ML').replace(' · Python', '') },
+  { anchor: 'cockpit', side: 'right', label: 'Pit wall · AI', value: tools('AI') },
+  { anchor: 'nose', side: 'right', label: 'Aero · Frontend', value: tools('Frontend') },
+  { anchor: 'frontWheel', side: 'right', label: 'Pit crew · Testing & infra', value: tools('Testing', 'Infra') },
 ];
+export const raceCraft = tools('Concepts');
 
