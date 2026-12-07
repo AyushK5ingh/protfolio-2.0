@@ -1,0 +1,539 @@
+---
+// Tech stack, plain layout (Lite, phones): two candidate designs, switchable while choosing.
+//   tower:    F1 live-timing tower, one row per category, click a row for its tools
+//   terminal: pit-wall terminal that types the stack out, one sector per tab
+import { specSheet } from '../data/site';
+
+const groups = specSheet.map((c) => {
+  const [f1, cat] = c.label.split(' · ');
+  return { f1, cat: cat ?? f1, items: c.value.split(' · '), key: (cat ?? f1).toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '') };
+});
+// AI leads: it's the focus of the work
+const order = ['ai', 'languages', 'backend', 'frontend', 'data-ml', 'testing-infra'];
+const ranked = [...groups].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+const gaps = ['LEADER', '+0.112', '+0.287', '+0.403', '+0.659', '+0.918'];
+const short: Record<string, string> = { ai: 'AI', languages: 'LANG', backend: 'BACK', frontend: 'FRONT', 'data-ml': 'DATA', 'testing-infra': 'INFRA' };
+---
+
+<div class="stackshow" data-stackshow>
+  <div class="ss-switch mono" role="tablist" aria-label="Choose a layout">
+    <span class="muted">View</span>
+    <button type="button" role="tab" data-ss-view="tower" aria-selected="true">Timing tower</button>
+    <button type="button" role="tab" data-ss-view="terminal" aria-selected="false">Pit-wall terminal</button>
+  </div>
+
+  <!-- 1. Timing tower -->
+  <div class="tower" data-ss-panel="tower">
+    <div class="tw-head mono">
+      <span class="tw-live"><i></i>LIVE TIMING</span>
+      <span>AKS16 GRAND PRIX</span>
+      <span class="tw-lap">LAP <b>26</b>/26</span>
+    </div>
+    <ol class="tw-rows" role="list">
+      {
+        ranked.map((g, i) => (
+          <li class="tw-row" data-open={i === 0 ? '' : undefined}>
+            <button type="button" class="tw-line" aria-expanded={i === 0 ? 'true' : 'false'}>
+              <span class="tw-pos mono">P{i + 1}</span>
+              <span class="tw-team" aria-hidden="true" />
+              <span class="tw-name mono">{g.cat}</span>
+              <span class="tw-f1 mono">{g.f1}</span>
+              <span class="tw-sectors" aria-hidden="true">
+                <i style={`--d:${(i * 0.37) % 2}s`} />
+                <i style={`--d:${(i * 0.61 + 0.5) % 2.4}s`} />
+                <i style={`--d:${(i * 0.83 + 1.1) % 2.8}s`} />
+              </span>
+              <span class="tw-gap mono">{gaps[i]}</span>
+              <span class="tw-count mono">{g.items.length}</span>
+            </button>
+            <div class="tw-tools">
+              <ul role="list">
+                {g.items.map((t) => (
+                  <li>{t}</li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="tw-foot mono"><span class="s-p"></span> best overall <span class="s-g"></span> personal best <span class="s-y"></span> on pace · tap a row for its tools</p>
+  </div>
+
+  <!-- 2. Pit-wall terminal -->
+  <div class="term" data-ss-panel="terminal" hidden>
+    <div class="tm-bar mono">
+      <span class="tm-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>pit-wall@aks16 — team radio</span>
+      <span class="tm-rec"><i></i>REC</span>
+    </div>
+    <pre class="tm-screen mono" aria-live="polite"></pre>
+    <div class="tm-tabs mono" role="tablist" aria-label="Sectors">
+      {
+        groups.map((g, i) => (
+          <button type="button" role="tab" data-sector={g.key} aria-selected={i === 0 ? 'true' : 'false'}>
+            {short[g.key] ?? g.cat}
+          </button>
+        ))
+      }
+    </div>
+    <script type="application/json" data-tm-data set:html={JSON.stringify(groups)} />
+  </div>
+</div>
+
+<script>
+  type Group = { f1: string; cat: string; items: string[]; key: string };
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function initStackShow() {
+    const root = document.querySelector<HTMLElement>('[data-stackshow]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = '1';
+
+    // ---- view switch (remembered) ----
+    const setView = (v: string) => {
+      root.querySelectorAll<HTMLElement>('[data-ss-panel]').forEach((p) => (p.hidden = p.dataset.ssPanel !== v));
+      root.querySelectorAll<HTMLElement>('[data-ss-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ssView === v)));
+      try { localStorage.setItem('stackshow', v); } catch {}
+      if (v === 'terminal') runTerm(current);
+    };
+    root.querySelectorAll<HTMLElement>('[data-ss-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.ssView!)));
+
+    // ---- timing tower: rows open one at a time ----
+    root.querySelectorAll<HTMLElement>('.tw-row').forEach((row) => {
+      row.querySelector('.tw-line')?.addEventListener('click', () => {
+        const open = row.hasAttribute('data-open');
+        root.querySelectorAll<HTMLElement>('.tw-row').forEach((r) => {
+          r.removeAttribute('data-open');
+          r.querySelector('.tw-line')?.setAttribute('aria-expanded', 'false');
+        });
+        if (!open) {
+          row.setAttribute('data-open', '');
+          row.querySelector('.tw-line')?.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
+
+    // ---- terminal ----
+    const screen = root.querySelector<HTMLElement>('.tm-screen')!;
+    const groups: Group[] = JSON.parse(root.querySelector('[data-tm-data]')?.textContent ?? '[]');
+    let current = groups[0]?.key ?? '';
+    let run = 0;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const line = (html: string) => {
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      screen.append(div);
+      return div;
+    };
+    const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+    async function runTerm(key: string) {
+      const g = groups.find((x) => x.key === key);
+      if (!g) return;
+      const id = ++run;
+      const fast = reduce();
+      screen.textContent = '';
+      line('<span class="tm-dim">ENGINEER:</span> radio check, sector ' + esc(g.f1.toLowerCase()) + '.');
+      const cmd = line('<span class="tm-ps">&gt;</span> <span class="tm-cmd"></span><span class="tm-caret"></span>');
+      const text = `stack --sector ${g.key}`;
+      const out = cmd.querySelector('.tm-cmd')!;
+      for (let i = 1; i <= text.length; i++) {
+        if (id !== run) return;
+        out.textContent = text.slice(0, i);
+        if (!fast) await sleep(28 + Math.random() * 40);
+      }
+      cmd.querySelector('.tm-caret')?.remove();
+      line(`<span class="tm-dim">  ${esc(g.cat.toUpperCase())} · ${g.items.length} components</span>`);
+      for (const t of g.items) {
+        if (id !== run) return;
+        if (!fast) await sleep(90);
+        const dots = '.'.repeat(Math.max(2, 28 - t.length));
+        line(`  ${esc(t)} <span class="tm-dim">${dots}</span> <span class="tm-ok">[OK]</span>`);
+      }
+      if (!fast) await sleep(220);
+      if (id !== run) return;
+      line('<span class="tm-dim">DRIVER:</span> copy. all green. <span class="tm-ps">&gt;</span> <span class="tm-caret"></span>');
+    }
+    root.querySelectorAll<HTMLElement>('[data-sector]').forEach((b) =>
+      b.addEventListener('click', () => {
+        current = b.dataset.sector!;
+        root.querySelectorAll<HTMLElement>('[data-sector]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+        runTerm(current);
+      }),
+    );
+
+    // ---- pause the tower's sector lights and start the terminal only when on screen ----
+    const io = new IntersectionObserver(([e]) => {
+      root.classList.toggle('is-on', e.isIntersecting);
+      if (e.isIntersecting && !screen.childElementCount && !root.querySelector<HTMLElement>('[data-ss-panel="terminal"]')!.hidden) runTerm(current);
+    });
+    io.observe(root);
+
+    let saved = 'tower';
+    try { saved = localStorage.getItem('stackshow') ?? new URLSearchParams(location.search).get('stack') ?? 'tower'; } catch {}
+    setView(saved === 'terminal' ? 'terminal' : 'tower');
+  }
+  document.addEventListener('astro:page-load', initStackShow);
+</script>
+
+<style>
+  .stackshow {
+    margin-top: 1.5rem;
+    --f1-bg: #15151e;
+    --f1-row: #1f1f2b;
+    --f1-line: #2c2c3a;
+    --f1-ink: #f4f4f7;
+    --f1-dim: #9a9aab;
+    --s-purple: #b34cff;
+    --s-green: #21d07a;
+    --s-yellow: #f5c518;
+  }
+  .ss-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    margin-bottom: 0.8rem;
+  }
+  .ss-switch button {
+    all: unset;
+    cursor: pointer;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .ss-switch button[aria-selected='true'] {
+    color: var(--paper);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  .ss-switch button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- 1. Timing tower ---------- */
+  .tower {
+    background: var(--f1-bg);
+    color: var(--f1-ink);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 18px 50px -24px rgb(0 0 0 / 0.6);
+  }
+  .tw-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.7rem 1rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    background: linear-gradient(90deg, #e10600, #b30500);
+    color: #fff;
+  }
+  .tw-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    font-weight: 600;
+  }
+  .tw-live i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff;
+    animation: blink 1.2s steps(2, jump-none) infinite;
+  }
+  .tw-lap b {
+    font-weight: 700;
+  }
+  .tw-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0.35rem 0;
+  }
+  .tw-row + .tw-row {
+    border-top: 1px solid var(--f1-line);
+  }
+  .tw-line {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 2.6rem 4px minmax(0, 11rem) minmax(0, 1fr) auto 5rem 2rem;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.62rem 1rem;
+    transition: background-color 0.2s;
+  }
+  .tw-line:hover,
+  .tw-row[data-open] .tw-line {
+    background: var(--f1-row);
+  }
+  .tw-line:focus-visible {
+    outline: 2px solid var(--s-purple);
+    outline-offset: -2px;
+  }
+  .tw-pos {
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .tw-team {
+    width: 4px;
+    height: 1.4rem;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  .tw-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tw-f1 {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--f1-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tw-sectors {
+    display: flex;
+    gap: 3px;
+  }
+  .tw-sectors i {
+    width: 1.6rem;
+    height: 0.4rem;
+    border-radius: 1px;
+    background: var(--s-yellow);
+    animation: sector 6s var(--d, 0s) infinite steps(1, end);
+    animation-play-state: paused;
+  }
+  .stackshow.is-on .tw-sectors i {
+    animation-play-state: running;
+  }
+  .tw-row:first-child .tw-sectors i:nth-child(2) {
+    animation-name: sector-best;
+  }
+  .tw-gap {
+    font-size: 0.78rem;
+    text-align: right;
+    color: var(--f1-dim);
+  }
+  .tw-row:first-child .tw-gap {
+    color: var(--s-purple);
+    font-weight: 700;
+  }
+  .tw-count {
+    font-size: 0.68rem;
+    text-align: center;
+    color: var(--f1-bg);
+    background: var(--f1-ink);
+    border-radius: 3px;
+    padding: 0.12rem 0;
+  }
+  .tw-tools {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.35s var(--ease-out);
+  }
+  .tw-row[data-open] .tw-tools {
+    grid-template-rows: 1fr;
+  }
+  .tw-tools > ul {
+    overflow: hidden;
+    list-style: none;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0 1rem 0 calc(1rem + 2.6rem + 0.8rem + 4px + 0.8rem);
+  }
+  .tw-row[data-open] .tw-tools > ul {
+    padding-block: 0.15rem 0.8rem;
+  }
+  .tw-tools li {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 0.32rem 0.55rem;
+    border-radius: 3px;
+    background: var(--f1-line);
+    color: var(--f1-ink);
+  }
+  .tw-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.6rem 1rem 0.75rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+    color: var(--f1-dim);
+    border-top: 1px solid var(--f1-line);
+  }
+  .tw-foot span {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.3rem;
+    border-radius: 1px;
+  }
+  .s-p { background: var(--s-purple); }
+  .s-g { background: var(--s-green); }
+  .s-y { background: var(--s-yellow); }
+
+  @keyframes sector {
+    0% { background: var(--s-yellow); }
+    35% { background: var(--s-green); }
+    70% { background: var(--s-yellow); }
+    85% { background: var(--s-purple); }
+  }
+  @keyframes sector-best {
+    0% { background: var(--s-purple); }
+    50% { background: var(--s-green); }
+    75% { background: var(--s-purple); }
+  }
+  @keyframes blink {
+    50% { opacity: 0.2; }
+  }
+
+  /* ---------- 2. Pit-wall terminal ---------- */
+  .term {
+    background: #0b0f0c;
+    color: #c9f5d6;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #1d2a21;
+    box-shadow: 0 18px 50px -24px rgb(0 0 0 / 0.6);
+  }
+  .tm-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.7rem;
+    color: #7fa38a;
+    background: #111813;
+    border-bottom: 1px solid #1d2a21;
+  }
+  .tm-dots {
+    display: flex;
+    gap: 6px;
+  }
+  .tm-dots i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+  .tm-dots i:nth-child(2) { background: #febc2e; }
+  .tm-dots i:nth-child(3) { background: #28c840; }
+  .tm-rec {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    color: #ff5f57;
+  }
+  .tm-rec i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff5f57;
+    animation: blink 1.2s steps(2, jump-none) infinite;
+  }
+  .tm-screen {
+    margin: 0;
+    height: 19rem;
+    overflow: hidden;
+    padding: 1rem 1.1rem;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    background:
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at 50% 0%, rgb(40 200 100 / 0.08), transparent 70%);
+    text-shadow: 0 0 6px rgb(60 220 120 / 0.35);
+  }
+  .tm-screen :global(.tm-dim) { color: #6f8f78; }
+  .tm-screen :global(.tm-ok) { color: #28c840; font-weight: 700; }
+  .tm-screen :global(.tm-ps) { color: #febc2e; }
+  .tm-screen :global(.tm-cmd) { color: #fff; }
+  .tm-screen :global(.tm-caret) {
+    display: inline-block;
+    width: 0.55em;
+    height: 1em;
+    vertical-align: -0.15em;
+    background: #c9f5d6;
+    animation: blink 1s steps(2, jump-none) infinite;
+  }
+  .tm-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.7rem 0.9rem;
+    border-top: 1px solid #1d2a21;
+    background: #111813;
+  }
+  .tm-tabs button {
+    all: unset;
+    cursor: pointer;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid #2b3d30;
+    border-radius: 3px;
+    color: #7fa38a;
+  }
+  .tm-tabs button:hover {
+    color: #c9f5d6;
+    border-color: #4a6b53;
+  }
+  .tm-tabs button[aria-selected='true'] {
+    color: #0b0f0c;
+    background: #28c840;
+    border-color: #28c840;
+  }
+  .tm-tabs button:focus-visible {
+    outline: 2px solid #febc2e;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 760px) {
+    .tw-line {
+      grid-template-columns: 2.2rem 4px minmax(0, 1fr) auto 3.6rem;
+      gap: 0.6rem;
+      padding-inline: 0.75rem;
+    }
+    .tw-f1,
+    .tw-count {
+      display: none;
+    }
+    .tw-sectors i {
+      width: 0.9rem;
+    }
+    .tw-tools > ul {
+      padding-left: 0.75rem;
+    }
+    .tw-head > span:nth-child(2) {
+      display: none;
+    }
+    .tm-screen {
+      height: 17rem;
+      font-size: 0.74rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tw-sectors i,
+    .tw-live i,
+    .tm-rec i {
+      animation: none;
+    }
+  }
+</style>
