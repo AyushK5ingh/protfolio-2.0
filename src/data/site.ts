@@ -71,10 +71,9 @@ export const experience: Role[] = [
     summary:
       'I build the AI tooling that makes a whole engineering team faster: an LLM that reviews every pull request, Claude Code automation that writes and ships work, and the full-stack platform underneath.',
     points: [
-      'Built an LLM-powered PR review bot in Node.js on the Anthropic API. It reviews every pull request against a shared engineering rulebook, with cost guardrails on token spend so it scales to every PR.',
-      'Wrote a Claude Code skill that automates the regression-to-PR workflow: it reads the regression sheet, writes the automation and prepares a review-ready pull request.',
-      'Shipped full-stack features on QA Run Board (Next.js, TypeScript, PostgreSQL): ingestion pipelines from Jenkins and GitHub Actions, Google OAuth access control, analytics across 2,150+ nightly runs.',
-      'Designed an API-driven Playwright framework for two product lines (Track AWB, Teleport Guarantee) that caught 4 product bugs before release.',
+      'LLM bot that reviews every pull request against the team’s rulebook.',
+      'Claude Code skill that turns a regression sheet into a ready-to-review PR.',
+      'Full-stack features on QA Run Board: CI ingestion, Google sign-in, run analytics.',
     ],
     metrics: [
       { value: '205+', label: 'commits shipped' },
@@ -94,9 +93,8 @@ export const experience: Role[] = [
     summary:
       'I shipped an ML system that finds bad data in enterprise datasets without a single labeled example, and the dashboard people use to act on it.',
     points: [
-      'Architected a hybrid detector: deterministic rules for known error types plus an Isolation Forest for the unknown ones. Validated with confusion matrices across 3 datasets: 99.5% accuracy on training data, 99.3% on unseen data.',
-      'Built a column-type inference step (numerical, categorical, datetime) that picks the right SQL/NoSQL validation rules per column, bringing misclassification down to 0.50%.',
-      'Designed the React dashboard governance stakeholders use to explore flagged inconsistencies across 344,000+ records.',
+      'Rules for known errors plus an Isolation Forest for unknown ones, with no labeled data.',
+      'React dashboard to review flagged records.',
     ],
     metrics: [
       { value: '93.8%', label: 'F1 score' },
