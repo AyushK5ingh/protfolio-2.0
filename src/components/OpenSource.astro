@@ -1,0 +1,286 @@
+---
+// Open source: one card per organisation; clicking a card opens a dialog with all its PRs.
+import { pullRequests, openPullRequests, fccAllMerged, type PR } from '../data/site';
+
+type Org = { key: string; name: string; line: string; all?: { label: string; href: string } };
+const ORGS: Org[] = [
+  { key: 'OpenCost', name: 'OpenCost', line: 'CNCF cost monitoring for Kubernetes. Go: GPU efficiency and collector memory at startup.' },
+  { key: 'freeCodeCamp', name: 'freeCodeCamp', line: 'Curriculum tests, accessibility and a client-side bug.', all: { label: 'All merged freeCodeCamp PRs on GitHub', href: fccAllMerged } },
+  { key: 'Supabase', name: 'Supabase', line: 'Studio fixes: billing estimates, column privileges, SQL autocomplete.' },
+  { key: 'Next.js', name: 'Next.js', line: 'Segment cache fix for middleware redirects.' },
+  { key: 'Meshery', name: 'Meshery', line: 'Docs fix.' },
+  { key: 'Layer5', name: 'Layer5', line: 'News article on the Meshery v1.0 launch.' },
+];
+const orgOf = (pr: PR) => {
+  const head = pr.repo.split('/')[0];
+  return head === 'fCC' ? 'freeCodeCamp' : head;
+};
+const subRepo = (pr: PR) => (pr.repo.includes('/') ? pr.repo.split('/').slice(1).join('/') : '');
+const fmtDate = (d: string) =>
+  new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+const orgs = ORGS.map((o) => ({
+  ...o,
+  merged: pullRequests.filter((p) => orgOf(p) === o.key),
+  open: openPullRequests.filter((p) => orgOf(p) === o.key),
+})).filter((o) => o.merged.length + o.open.length > 0);
+const slug = (k: string) => 'oss-' + k.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+---
+
+<p class="oss-lede">
+  {pullRequests.length} merged pull requests, {openPullRequests.length} in review. Pick a project to see them.
+</p>
+
+<ul role="list" class="orgs">
+  {
+    orgs.map((o) => (
+      <li class="org">
+        <button type="button" class="org-btn" data-oss-open={slug(o.key)} aria-haspopup="dialog">
+          <span class="org-name">{o.name}</span>
+          <span class="org-count mono">
+            {o.merged.length > 0 && <span class="accent">{o.merged.length} merged</span>}
+            {o.merged.length > 0 && o.open.length > 0 && <span class="muted"> · </span>}
+            {o.open.length > 0 && <span class="muted">{o.open.length} in review</span>}
+          </span>
+          <span class="org-line">{o.line}</span>
+          <span class="org-cta mono">View PRs →</span>
+        </button>
+      </li>
+    ))
+  }
+</ul>
+
+{
+  orgs.map((o) => (
+    <dialog class="oss-dlg" id={slug(o.key)} aria-labelledby={slug(o.key) + '-h'}>
+      <header class="dlg-head">
+        <h3 id={slug(o.key) + '-h'}>{o.name}</h3>
+        <form method="dialog">
+          <button class="dlg-close mono" aria-label="Close">
+            Close <kbd>Esc</kbd>
+          </button>
+        </form>
+      </header>
+      <p class="dlg-line">{o.line}</p>
+      {[
+        { label: 'Merged', list: o.merged },
+        { label: 'In review', list: o.open },
+      ]
+        .filter((g) => g.list.length)
+        .map((g) => (
+          <section class="dlg-group">
+            <h4 class="label">
+              {g.label} <span class="muted">· {g.list.length}</span>
+            </h4>
+            <ul role="list">
+              {g.list.map((pr) => (
+                <li>
+                  <a href={pr.href} target="_blank" rel="noopener">
+                    <span class="pr-num mono">
+                      {subRepo(pr) && <span class="muted">{subRepo(pr)}</span>}#{pr.number}
+                    </span>
+                    <span class="pr-t">
+                      {pr.title}
+                      {pr.note && <span class="pr-n">{pr.note}</span>}
+                    </span>
+                    <span class="pr-d mono muted">{fmtDate(pr.date)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      {o.all && (
+        <p class="dlg-all">
+          <a class="arrow" data-ext href={o.all.href} target="_blank" rel="noopener">
+            {o.all.label}
+          </a>
+        </p>
+      )}
+    </dialog>
+  ))
+}
+
+<script>
+  // Delegated, so it keeps working across client-side page swaps.
+  document.addEventListener('click', (e) => {
+    const t = e.target as Element | null;
+    const btn = t?.closest<HTMLElement>('[data-oss-open]');
+    if (btn) {
+      (document.getElementById(btn.dataset.ossOpen!) as HTMLDialogElement | null)?.showModal();
+      return;
+    }
+    // click on the backdrop closes
+    if (t instanceof HTMLDialogElement && t.classList.contains('oss-dlg')) {
+      const r = t.getBoundingClientRect();
+      const ev = e as MouseEvent;
+      if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) t.close();
+    }
+  });
+</script>
+
+<style>
+  .oss-lede {
+    font-size: var(--step-0);
+    color: var(--muted);
+    margin-bottom: 1.25rem;
+  }
+  .orgs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+    gap: 0.75rem;
+  }
+  .org-btn {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1rem 1.1rem 0.9rem;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    transition:
+      border-color 0.25s var(--ease),
+      background-color 0.25s var(--ease),
+      transform 0.35s var(--ease-out);
+  }
+  .org-btn:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+    background: var(--paper-2);
+    transform: translateY(-2px);
+  }
+  .org-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .org-name {
+    font-size: var(--step-1);
+    line-height: 1.2;
+  }
+  .org-btn:hover .org-name {
+    color: var(--accent);
+  }
+  .org-count {
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+  }
+  .org-line {
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--muted);
+    flex: 1;
+  }
+  .org-cta {
+    font-size: 0.72rem;
+    margin-top: 0.3rem;
+  }
+
+  .oss-dlg {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    width: min(44rem, calc(100vw - 2rem));
+    max-height: min(80vh, 46rem);
+    padding: 1.4rem 1.5rem 1.25rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 14px;
+    background: var(--paper);
+    color: var(--ink);
+    overscroll-behavior: contain;
+  }
+  .oss-dlg[open] {
+    animation: dlg-in 0.28s var(--ease-out);
+  }
+  .oss-dlg::backdrop {
+    background: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+  @keyframes dlg-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+  .dlg-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+  }
+  .dlg-head h3 {
+    font-size: var(--step-2);
+    font-weight: 400;
+  }
+  .dlg-close {
+    all: unset;
+    cursor: pointer;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .dlg-close:hover,
+  .dlg-close:focus-visible {
+    color: var(--accent);
+  }
+  .dlg-line {
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+  .dlg-group {
+    margin-top: 1.25rem;
+  }
+  .dlg-group h4 {
+    margin-bottom: 0.4rem;
+  }
+  .dlg-group ul {
+    border-top: 1px solid var(--rule);
+  }
+  .dlg-group a {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem;
+    gap: 0.9rem;
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    align-items: baseline;
+  }
+  .dlg-group a:hover .pr-t {
+    color: var(--accent);
+  }
+  .pr-num,
+  .pr-d {
+    font-size: 0.75rem;
+  }
+  .pr-num .muted {
+    display: block;
+  }
+  .pr-d {
+    text-align: right;
+  }
+  .pr-t {
+    font-size: 0.98rem;
+    line-height: 1.4;
+    transition: color 0.15s var(--ease);
+  }
+  .pr-n {
+    display: block;
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
+  }
+  .dlg-all {
+    margin-top: 1rem;
+  }
+  @media (max-width: 560px) {
+    .dlg-group a {
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+    .pr-d {
+      grid-column: 2;
+      text-align: left;
+    }
+  }
+</style>

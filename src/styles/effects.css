@@ -189,7 +189,6 @@ html.intro-go .hero-net {
   transform: none;
 }
 /* variants */
-.fx .prs li[data-reveal],
 .fx .tools > div[data-reveal],
 .fx .plain li[data-reveal] {
   transform: translate3d(-24px, 0, 0);
@@ -531,32 +530,6 @@ html.intro-go .hero-net {
 }
 .feat:hover h3 a {
   background-size: 100% 2px;
-}
-
-/* ---------- PR rows ---------- */
-.prs a {
-  position: relative;
-}
-.prs a::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 1px;
-  width: 100%;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.5s var(--ease-out);
-}
-.prs a:hover::before {
-  transform: scaleX(1);
-}
-.prs .pr-title {
-  transition: transform 0.35s var(--ease-out), color 0.15s;
-}
-.prs a:hover .pr-title {
-  transform: translateX(6px);
 }
 
 /* ---------- Spotlight on metric cells ---------- */
