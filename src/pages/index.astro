@@ -4,7 +4,6 @@ import Section from '../components/Section.astro';
 import Ledger from '../components/Ledger.astro';
 import OpenSource from '../components/OpenSource.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
-import Contact from '../components/Contact.astro';
 import Finale from '../components/Finale.astro';
 import AboutSection from '../components/AboutSection.astro';
 import { profile, now, ticker, experience, featured, otherProjects, pullRequests, openPullRequests } from '../data/site';
@@ -124,7 +123,6 @@ const ossStream = [...pullRequests, ...openPullRequests].map((p) => `${p.repo.sp
 
   <AboutSection />
 
-  <Contact />
 
   <Finale />
 </Base>

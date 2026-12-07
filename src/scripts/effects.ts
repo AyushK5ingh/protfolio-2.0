@@ -181,8 +181,6 @@ const REVEAL_SELECTORS = [
   '.orgs .org',
   '.about > *',
   '.mail',
-  '#contact .row',
-  '#contact .note',
   '.socials li',
   '.cs-head > *',
   '.meta > div',
@@ -413,9 +411,6 @@ function initContact(signal: AbortSignal) {
     });
   }
 
-  const btn = $<HTMLButtonElement>('.copy-btn');
-  const status = $('.copy-status');
-  btn?.addEventListener('click', () => copyEmail(btn, status), { signal });
 }
 
 /* Footer contact block: copy email, reveal the phone number on request, live local time. */
@@ -518,7 +513,7 @@ function initDock(signal: AbortSignal) {
   }
 }
 
-async function copyEmail(btn = $<HTMLButtonElement>('.copy-btn'), status = $('.copy-status')) {
+async function copyEmail(btn = $<HTMLButtonElement>('.fc-copy'), status = $('.fc-copy-status')) {
   const email = btn?.dataset.copy ?? document.querySelector<HTMLElement>('[data-email]')?.dataset.email ?? '';
   try {
     await navigator.clipboard.writeText(email);
@@ -693,7 +688,7 @@ function initShortcuts(signal: AbortSignal) {
     } else if (k === 'g') {
       gPressed = Date.now();
     } else if (gPressed && Date.now() - gPressed < 800) {
-      const routes: Record<string, string> = { h: '/', a: '/#about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#contact' };
+      const routes: Record<string, string> = { h: '/', a: '/#about', w: '/#work', p: '/#projects', o: '/#open-source', c: '/#reach' };
       gPressed = 0;
       if (routes[k]) location.href = routes[k];
     } else if (k === 'c') {
