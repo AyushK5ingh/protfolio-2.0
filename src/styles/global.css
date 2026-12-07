@@ -336,3 +336,12 @@ a:hover {
     --ink: #000;
   }
 }
+
+/* No visible page scrollbar: the page still scrolls (wheel, touch, keys); the red progress
+   line under the header shows where you are. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
