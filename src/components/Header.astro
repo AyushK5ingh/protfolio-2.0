@@ -97,7 +97,8 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
     color: var(--muted);
   }
   nav a:hover,
-  nav a[aria-current='page'] {
+  nav a[aria-current='page'],
+  nav a.is-active {
     color: var(--ink);
   }
   nav a[aria-current='page'] {

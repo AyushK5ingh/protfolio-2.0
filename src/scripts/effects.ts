@@ -552,11 +552,14 @@ function initScrollspy(signal: AbortSignal) {
     const sections = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
     const io = new IntersectionObserver(
       (entries) => {
-        entries.forEach((e) => {
-          if (!e.isIntersecting) return;
-          links.forEach((l) => l.classList.toggle('is-active', l.hash === `#${e.target.id}`));
-          move(current());
+        // leaving first, then entering, so a section change never ends with nothing lit;
+        // scrolling back above the first section (the hero) clears the highlight
+        [...entries].sort((a, b) => Number(a.isIntersecting) - Number(b.isIntersecting)).forEach((e) => {
+          const link = links.find((l) => l.hash === `#${e.target.id}`);
+          if (e.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l === link));
+          else link?.classList.remove('is-active');
         });
+        move(current());
       },
       { rootMargin: '-45% 0px -50% 0px' },
     );
