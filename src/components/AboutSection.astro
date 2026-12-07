@@ -1,28 +1,20 @@
 ---
 // Full "About" on the home page (one-page site): background, education, recognition.
 import Section from './Section.astro';
-import { education, achievements, certifications, toolbox, experience } from '../data/site';
+import { education, achievements, toolbox, experience } from '../data/site';
 ---
 
 <Section id="about" num="04" label="About" stat={{ value: '300+', label: 'DSA problems solved in C++' }} stream={toolbox.flatMap((g) => g.items)} title="Hello. I’m Ayush, a software engineer in Bengaluru.">
   <div class="about-grid">
     <div class="prose bio">
       <p>
-        I’m a software development engineer intern at {experience[0].company}, on the engineering team behind an AI
-        logistics platform. I build AI tooling and full-stack features: an LLM code reviewer on the Anthropic API that
-        checks every pull request, Claude Code automation that takes work from a spreadsheet to a pull request, and
-        features on the platform that tracks every build. 205+ commits and 40k+ lines since August.
+        I’m a software development engineer intern at {experience[0].company}, building AI tooling and full-stack
+        features for an AI logistics platform.
       </p>
       <p>
-        Before GoComet I spent four months on Nestlé India’s Data Quality &amp; Governance team, shipping an unsupervised
-        ML system that flags bad data in enterprise datasets with no labeled examples (99.6% recall). You can read{" "}
-        <a href="/work/anomaly-detection">how that worked</a>.
-      </p>
-      <p>
-        Outside work I build AI products end to end (<a href="/work/vero">Vero</a> and{" "}
-        <a href="/work/echowealth">EchoWealth</a> are the two largest) and contribute fixes to open source projects like
-        freeCodeCamp, Meshery and Layer5. I was pre-selected for Google Summer of Code and have solved 300+ problems on
-        LeetCode and CodeChef in C++.
+        Before that, ML at Nestlé India: a system that finds bad data with no labels{" "}
+        (<a href="/work/anomaly-detection">how it worked</a>). Outside work I build AI products like{" "}
+        <a href="/work/vero">Vero</a> and <a href="/work/echowealth">EchoWealth</a>, and send fixes to open source.
       </p>
     </div>
 
@@ -32,17 +24,11 @@ import { education, achievements, certifications, toolbox, experience } from '..
         <p class="edu-school">{education.school}</p>
         <p>{education.degree} · {education.university}</p>
         <p class="mono muted small">{education.start} – {education.end} · {education.place}</p>
-        <p class="mono muted small">Coursework: {education.coursework.join(', ')}</p>
       </section>
 
       <section aria-labelledby="ach-h">
         <h3 id="ach-h" class="label sub">Achievements</h3>
         <ul role="list" class="plain">{achievements.map((a) => <li>{a}</li>)}</ul>
-      </section>
-
-      <section aria-labelledby="cert-h">
-        <h3 id="cert-h" class="label sub">Certifications</h3>
-        <ul role="list" class="plain">{certifications.map((c) => <li>{c}</li>)}</ul>
       </section>
     </div>
   </div>

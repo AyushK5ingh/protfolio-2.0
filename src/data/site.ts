@@ -290,12 +290,6 @@ export const achievements = [
   '300+ algorithmic problems solved on LeetCode and CodeChef, in C++.',
 ];
 
-export const certifications = [
-  'JPMorgan Chase Software Engineering (Forage)',
-  'Full Stack Web Development (Sheryians)',
-  'Data Science (Infosys Springboard)',
-];
-
 export const toolbox: { group: string; items: string[] }[] = [
   { group: 'AI', items: ['Anthropic API', 'Claude Code', 'OpenAI API', 'LLM integration', 'Agent workflows (Inngest)', 'Code sandboxes (E2B)', 'Multi-model routing'] },
   { group: 'Languages', items: ['TypeScript', 'JavaScript', 'Go', 'Python', 'C++', 'Java'] },
