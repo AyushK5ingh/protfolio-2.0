@@ -42,8 +42,9 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
 
 <script>
   function initTerm() {
-    const root = document.querySelector<HTMLElement>('[data-term]');
-    if (!root || root.dataset.ready) return;
+    const found = document.querySelector<HTMLElement>('[data-term]');
+    if (!found || found.dataset.ready) return;
+    const root = found; // non-null inside the async closures below
     root.dataset.ready = '1';
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // everything shows at once
 
