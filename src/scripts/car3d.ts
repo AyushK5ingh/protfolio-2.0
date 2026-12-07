@@ -1433,33 +1433,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     }
     return p;
   };
-  // Desktop, fast connection: once the first car is on screen, fetch every other car in the
-  // background, one at a time, starting with the next in line, so "Next car" never waits for the
-  // network. Network only: parsing/building still happens on demand (see preloadTarget).
-  const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
-  const slowNet = /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? '');
-  let prefetching = false;
-  const prefetchAll = async () => {
-    if (prefetching || models.length < 2 || !isFixed() || saveData || slowNet) return;
-    prefetching = true;
-    const from = modelIndex; // fixed order: next in line first, then onwards (not relative to later swaps)
-    for (let k = 1; k < models.length; k++) {
-      if (disposed) return;
-      try {
-        await download((from + k) % models.length);
-      } catch {}
-    }
-  };
-  const schedulePreload = () => {
-    clearTimeout(preloadTimer);
-    if (models.length < 2 || !isFixed() || saveData || reduce) return;
-    const target = (modelIndex + 1) % models.length;
-    if (preload?.index === target) return;
-    preloadTarget(target);
-  };
+  // Cars download only when "Next car" is pressed: no background downloads, so a visit costs
+  // just the first car. The current car stays parked while the next one downloads.
   const preloadTarget = (target: number) => {
     dropPreload();
-    // download now, or reuse the background prefetch (network only, no main-thread work)…
+    // download now (network only, no main-thread work)…
     const buf = download(target);
     buf.catch(() => {});
     // …but parse/build only when the visitor is idle, or immediately if the car is requested
@@ -1535,7 +1513,6 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       computeAnchors(built.root);
       dirty = true;
       lastMove = performance.now(); // let the new car roll for a moment
-      schedulePreload();
       readTheme();
       onModel?.({ credit: built.credit, index, count: models.length });
     } catch (err) {
@@ -1655,7 +1632,6 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         markReady();
         firstReady();
         onReady?.();
-        void prefetchAll();
       }
     });
   } else {
