@@ -9,12 +9,14 @@ import { education, achievements, toolbox, experience } from '../data/site';
     <div class="prose bio">
       <p>
         I’m a software development engineer intern at {experience[0].company}, building AI tooling and full-stack
-        features for an AI logistics platform.
+        features for an AI logistics platform: an LLM reviewer that checks every pull request, and Claude Code
+        automation that turns a spreadsheet into a ready-to-review PR.
       </p>
       <p>
         Before that, ML at Nestlé India: a system that finds bad data with no labels{" "}
         (<a href="/work/anomaly-detection">how it worked</a>). Outside work I build AI products like{" "}
-        <a href="/work/vero">Vero</a> and <a href="/work/echowealth">EchoWealth</a>, and send fixes to open source.
+        <a href="/work/vero">Vero</a> and <a href="/work/echowealth">EchoWealth</a>, and send fixes to open source,
+        lately in Go for OpenCost, the CNCF cost monitor for Kubernetes.
       </p>
     </div>
 
@@ -43,8 +45,7 @@ import { education, achievements, toolbox, experience } from '../data/site';
     align-items: start;
   }
   .bio p {
-    font-size: calc(var(--step-0) * 1.5);
-    line-height: 1.4;
+    font-size: var(--step-0);
   }
   .facts {
     display: grid;
