@@ -1,5 +1,5 @@
 /* =====================================================================
-   "AKS-26": a procedurally modelled open-wheel race car that drives the
+   "AKS16": a procedurally modelled open-wheel race car that drives the
    home page. No external model files: every part is built from three.js
    primitives below, so the livery follows the site theme.
 
