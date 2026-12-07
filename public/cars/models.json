@@ -22,13 +22,6 @@
     "mobileBytes": 4537160
   },
   {
-    "url": "/cars/f175.glb",
-    "bytes": 5257828,
-    "mobileUrl": "/cars/f175.mobile.glb",
-    "mobileBytes": 3342064,
-    "hide": "cinture_off"
-  },
-  {
     "url": "/cars/brabus.glb",
     "bytes": 10765252,
     "mobileUrl": "/cars/brabus.mobile.glb",
