@@ -158,7 +158,9 @@ function initHero() {
   // Word-by-word rise only on desktop. On phones the headline is
   // the largest paint, so it shows immediately (hiding it would delay LCP by seconds).
   if (!reduce() && matchMedia('(min-width: 1100px)').matches) splitWords(h);
-  const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in')));
+  // start once the web fonts are in (max 700ms), so the words never re-flow mid-animation
+  const fontsIn = Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]);
+  const reveal = () => void fontsIn.then(() => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero')?.classList.add('is-in'))));
   // behind the version gate: rise as it lifts
   if (document.documentElement.classList.contains('gate-on')) addEventListener('intro:done', reveal, { once: true });
   else reveal();

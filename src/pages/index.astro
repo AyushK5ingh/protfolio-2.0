@@ -235,12 +235,15 @@ const fmtDate = (d: string) =>
       position: relative;
       right: auto;
       top: auto;
-      grid-row: 2;
+      /* spans the eyebrow + headline rows and takes their height, so it never makes
+         the headline row taller than the text (no gap above the intro) */
+      grid-row: 1 / 3;
       grid-column: 2 / -1;
       justify-self: end;
-      align-self: center;
+      align-self: stretch;
       width: min(100%, 560px);
-      height: clamp(340px, 30vw, 460px);
+      height: auto;
+      min-height: 0;
     }
   }
   h1 {
@@ -388,13 +391,13 @@ const fmtDate = (d: string) =>
     border-top: 1px solid var(--rule-strong);
     padding-top: 0.8rem;
     align-self: start;
-    font-size: 1rem;
-    line-height: 1.45;
+    font-size: 0.95rem;
+    line-height: 1.4;
   }
   .now ul {
-    margin-top: 0.8rem;
+    margin-top: 0.7rem;
     display: grid;
-    gap: 0.7rem;
+    gap: 0.45rem;
   }
   .now li {
     padding-left: 1rem;

@@ -39,9 +39,9 @@ export const ticker: { value: string; label: string }[] = [
 export const now = {
   updated: 'Dec 2026',
   items: [
-    'Building LLM tooling and agent workflows for GoComet’s AI logistics platform.',
-    'Shipping AI side projects end to end: agents, sandboxes, multi-model routing.',
-    'Contributing to open source: OpenCost (CNCF), freeCodeCamp, Layer5 and Meshery so far.',
+    'LLM tooling and agent workflows at GoComet.',
+    'AI side projects, built end to end.',
+    'Open-source PRs to OpenCost, freeCodeCamp and Meshery.',
   ],
 };
 
