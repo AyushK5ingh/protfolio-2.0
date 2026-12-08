@@ -75,7 +75,9 @@ const d = entry.data;
     {
       d.cover && (
         <figure class="cover">
-          <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[640, 1200, 1800]} sizes="(max-width: 1200px) 100vw, 1150px" loading="eager" />
+          <div class="cover-frame">
+            <Image src={d.cover} alt={d.coverAlt ?? ''} widths={[640, 1200, 1800]} sizes="(max-width: 1200px) 100vw, 1150px" loading="eager" />
+          </div>
           <figcaption class="label">{d.title}, live demo</figcaption>
         </figure>
       )
@@ -170,10 +172,39 @@ const d = entry.data;
   .cover {
     margin-top: clamp(2.5rem, 6vw, 4rem);
   }
-  .cover img {
+  .cover-frame {
+    /* clip, not hidden: hidden would make the frame a scroll container, and the zoom would then
+       track the frame (which never scrolls) instead of the page */
+    overflow: clip;
+    border: 1px solid var(--rule-strong);
+  }
+  /* the <img> comes from Astro's <Image> component, which this page's scoped styles don't reach */
+  .cover-frame :global(img) {
+    display: block;
     width: 100%;
     height: auto;
-    border: 1px solid var(--rule-strong);
+  }
+  /* the cover zooms out slowly as it scrolls past (scroll-driven, no script; browsers without
+     scroll timelines just show it still) */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .cover-frame :global(img) {
+        animation: cover-zoom linear both;
+      }
+      /* a separate rule, after the shorthand above (which resets the timeline), so the CSS
+         minifier can't fold the scroll timeline into the shorthand */
+      .cover-frame > :global(img) {
+        animation-timeline: view();
+      }
+    }
+  }
+  @keyframes cover-zoom {
+    from {
+      scale: 1.14;
+    }
+    to {
+      scale: 1;
+    }
   }
   .cover figcaption {
     margin-top: 0.6rem;

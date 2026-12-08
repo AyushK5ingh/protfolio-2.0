@@ -1,4 +1,5 @@
 ---
+import Mark from './Mark.astro';
 // End-of-page "spec sheet": the 3D car (fixed canvas, driven by car3d.ts) takes centre
 // stage while this section is pinned; car3d draws the leader lines into .finale-lines.
 import { profile, specSheet, raceCraft } from '../data/site';
@@ -19,7 +20,7 @@ const parts = (c: (typeof specSheet)[number]) => {
 
     <header class="finale-head">
       <p class="label"><span class="num">§05</span> <span data-scramble>Tech stack</span></p>
-      <h2 id="spec-h">AKS16. <em>Built to ship.</em></h2>
+      <h2 id="spec-h">AKS16. <em><Mark v={1}>Built to ship.</Mark></em></h2>
       <p class="finale-model label"><span class="car-credit-mirror">Driver: {profile.name} · {profile.location}</span></p>
       <p class="finale-craft label">Race craft: {raceCraft}</p>
     </header>

@@ -9,8 +9,14 @@ interface Props {
   stat?: { value: string; label: string };
   /** optimised version, wide screens: keywords drifting up the empty margin */
   stream?: string[];
+  /** a phrase inside `title` that gets a hand-drawn underline */
+  mark?: string;
 }
-const { id, num, label, title, stat, stream } = Astro.props;
+import Mark from './Mark.astro';
+const { id, num, label, title, stat, stream, mark } = Astro.props;
+const at = title && mark ? title.indexOf(mark) : -1;
+const SECTOR_IDS = ['work', 'projects', 'open-source', 'about'];
+const variant = Math.max(0, SECTOR_IDS.indexOf(id));
 ---
 
 <section id={id} class="section" aria-labelledby={`${id}-h`}>
@@ -40,7 +46,23 @@ const { id, num, label, title, stat, stream } = Astro.props;
       </div>
     </div>
     <div class="body">
-      {title ? <h2 id={`${id}-h`} class="title">{title}</h2> : <h2 id={`${id}-h`} class="visually-hidden">{label}</h2>}
+      {
+        title ? (
+          <h2 id={`${id}-h`} class="title">
+            {at >= 0 && mark ? (
+              <>
+                {title.slice(0, at)}
+                <Mark v={variant}>{mark}</Mark>
+                {title.slice(at + mark.length)}
+              </>
+            ) : (
+              title
+            )}
+          </h2>
+        ) : (
+          <h2 id={`${id}-h`} class="visually-hidden">{label}</h2>
+        )
+      }
       <slot />
     </div>
   </div>

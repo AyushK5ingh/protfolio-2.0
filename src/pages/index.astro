@@ -70,13 +70,6 @@ const ossStream = [...pullRequests, ...openPullRequests].map((p) => `${p.repo.sp
         I build AI products end to end, and{' '}
         <em class="scribble"
           >ship them fast.<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"
-            ><defs
-              ><linearGradient id="sunset-stroke" x1="0" x2="1" y1="0" y2="0"
-                ><stop offset="0" style="stop-color: var(--grad-1)"></stop><stop
-                  offset="0.55"
-                  style="stop-color: var(--grad-2)"></stop><stop offset="1" style="stop-color: var(--grad-3)"
-                ></stop></linearGradient
-              ></defs
             ><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 11"></path></svg
           ></em
         >
@@ -124,15 +117,15 @@ const ossStream = [...pullRequests, ...openPullRequests].map((p) => `${p.repo.sp
     </div>
   </section>
 
-  <Section id="work" num="01" label="Work" stat={{ value: '99.6%', label: 'recall at Nestlé India, with zero labels' }} stream={workStream} title="Where I’ve shipped, and what changed because of it.">
+  <Section id="work" num="01" label="Work" stat={{ value: '99.6%', label: 'recall at Nestlé India, with zero labels' }} stream={workStream} title="Where I’ve shipped, and what changed because of it." mark="what changed">
     <Ledger roles={experience} />
   </Section>
 
-  <Section id="projects" num="02" label="Projects" stat={{ value: String(featured.length + otherProjects.length), label: 'products built end to end' }} stream={projectStream} title="AI products I’ve built end to end.">
+  <Section id="projects" num="02" label="Projects" stat={{ value: String(featured.length + otherProjects.length), label: 'products built end to end' }} stream={projectStream} title="AI products I’ve built end to end." mark="end to end">
     <ProjectIndex featured={featured} others={otherProjects} />
   </Section>
 
-  <Section id="open-source" num="03" label="Open source" stat={{ value: String(pullRequests.length), label: `merged PRs · ${openPullRequests.length} in review` }} stream={ossStream} title="Small fixes in big codebases.">
+  <Section id="open-source" num="03" label="Open source" stat={{ value: String(pullRequests.length), label: `merged PRs · ${openPullRequests.length} in review` }} stream={ossStream} title="Small fixes in big codebases." mark="big codebases">
     <OpenSource />
   </Section>
 

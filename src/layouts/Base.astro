@@ -140,6 +140,16 @@ const jsonLd = {
     </script>
   </head>
   <body>
+    <!-- gradient shared by every hand-drawn underline (hero, section headings, footer) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="sunset-stroke" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" style="stop-color: var(--grad-1)"></stop>
+          <stop offset="0.55" style="stop-color: var(--grad-2)"></stop>
+          <stop offset="1" style="stop-color: var(--grad-3)"></stop>
+        </linearGradient>
+      </defs>
+    </svg>
     <a class="skip" href="#main">Skip to content</a>
     <Header />
     <main id="main">

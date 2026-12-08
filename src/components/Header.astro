@@ -50,6 +50,8 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
     </div>
   </div>
   <div class="progress" aria-hidden="true"><span></span></div>
+  <!-- how far down the page you are, as a lap time (initScroll in effects.ts) -->
+  <p class="lap" aria-hidden="true"><span class="lap-k">Lap</span> <b class="lap-t">00:00.0</b> <span class="lap-s">S1</span></p>
 </header>
 
 <style>

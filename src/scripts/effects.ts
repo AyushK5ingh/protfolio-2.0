@@ -95,8 +95,17 @@ function initClock() {
 /* ---------------------------------------------------------------------
    3. Scroll progress bar + back-to-top ring + hero parallax
    --------------------------------------------------------------------- */
+const LAP_MS = 83_456; // the whole page = a 1:23.456 lap
+const fmtLap = (ms: number) => {
+  const m = Math.floor(ms / 60_000);
+  const s = (ms % 60_000) / 1000;
+  return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+};
 function initScroll(signal: AbortSignal) {
   const bar = $('.progress span');
+  const lap = $('.lap');
+  const lapT = $('.lap-t');
+  const lapS = $('.lap-s');
   const top = $<HTMLButtonElement>('.to-top');
   const ring = $<SVGRectElement>('.to-top .fg'); // square outline that fills with scroll progress
   const hero = $('.hero h1');
@@ -110,6 +119,12 @@ function initScroll(signal: AbortSignal) {
     const max = document.documentElement.scrollHeight - innerHeight;
     const p = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
     if (bar) bar.style.transform = `scaleX(${p})`;
+    if (lap && lapT && lapS) {
+      lapT.textContent = fmtLap(Math.round(p * LAP_MS));
+      lapS.textContent = `S${Math.min(3, Math.floor(p * 3) + 1)}`;
+      lap.classList.toggle('is-on', scrollY > 40);
+      lap.classList.toggle('is-best', p > 0.995);
+    }
     if (ring) ring.style.strokeDashoffset = String(circumference * (1 - p));
     if (top) top.classList.toggle('is-visible', scrollY > 700);
     if (!reduce() && hero && scrollY < innerHeight * 1.2) {
@@ -1217,6 +1232,65 @@ function initHero3D(signal: AbortSignal, intro?: IntroHooks) {
   };
 }
 
+/* Section numbers in F1 timing colours: yellow while you are in a section, green once you have
+   been through it, purple for the one you went through quickest. Hover a number for its time. */
+function initSectors(signal: AbortSignal) {
+  const ids = ['work', 'projects', 'open-source', 'about', 'spec', 'reach'];
+  const sectors = ids
+    .map((id, i) => {
+      const el = document.getElementById(id);
+      const num = el?.querySelector<HTMLElement>('.label .num');
+      return el && num ? { el, num, n: i + 1, spent: 0, since: 0, done: false } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  if (!sectors.length) return;
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const mid = innerHeight * 0.5;
+    const now = performance.now();
+    for (const s of sectors) {
+      const r = s.el.getBoundingClientRect();
+      const live = r.top <= mid && r.bottom > mid;
+      if (live && !s.since) s.since = now;
+      if (!live && s.since) {
+        s.spent += now - s.since;
+        s.since = 0;
+      }
+      if (!live && r.bottom <= mid) s.done = true;
+      s.num.classList.toggle('sec-live', live);
+    }
+    const done = sectors.filter((s) => s.done && !s.since);
+    const best = done.reduce<(typeof sectors)[number] | null>((b, s) => (!b || s.spent < b.spent ? s : b), null);
+    for (const s of sectors) {
+      const finished = s.done && !s.since;
+      s.num.classList.toggle('sec-done', finished && s !== best);
+      s.num.classList.toggle('sec-best', finished && s === best);
+      if (finished) s.num.title = `Sector ${s.n} · ${(s.spent / 1000).toFixed(1)}s${s === best ? ' · fastest' : ''}`;
+    }
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true, signal });
+  update();
+  onCleanup(() => sectors.forEach((s) => { s.num.classList.remove('sec-live', 'sec-done', 'sec-best'); s.num.removeAttribute('title'); }));
+}
+
+/* Hand-drawn underlines draw themselves in when their phrase comes into view. */
+function initMarks() {
+  const marks = $$('.mark');
+  if (!marks.length) return;
+  if (reduce()) return marks.forEach((m) => m.classList.add('is-drawn'));
+  const io = new IntersectionObserver(
+    (entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('is-drawn');
+      io.unobserve(e.target);
+    }),
+    { threshold: 0.9 },
+  );
+  marks.forEach((m) => io.observe(m));
+  onCleanup(() => io.disconnect());
+}
+
 /* ---------------------------------------------------------------------
    17. Console note for the curious
    --------------------------------------------------------------------- */
@@ -1248,6 +1322,8 @@ function init() {
   initReveal();
   initCountUp();
   initScroll(signal);
+  initSectors(signal);
+  initMarks();
   initContact(signal);
   initScrollspy(signal);
   initSmoothAnchors(signal);
