@@ -509,63 +509,147 @@ html.pit-on .pit {
   color: var(--accent);
   margin-right: 0.4em;
 }
-/* start-light gantry: five columns of four lamps (amber, green, red, red) on a black frame,
-   the same in both themes. Loading lights the red pairs column by column; at the end the reds
-   go out and every green comes on. */
+/* start-light gantry, modelled on the real thing: a grey steel pole and mounting rail, five
+   black columns of four hooded lamps (amber, green, red, red), LED-dot lenses. The same in both
+   themes. Loading lights the red pairs column by column; at the end the reds go out and every
+   green comes on. */
 .pit-lights {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  gap: 0.3rem;
-  padding: 0.3rem;
-  background: #0b0909;
-  border: 1px solid var(--rule-strong);
+  gap: 0.22rem;
+  margin: 0.9rem 0 0.4rem;
+  padding: 0.25rem;
+  background: #0d0d0e;
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.06) inset,
+    0 18px 40px -18px rgb(0 0 0 / 0.6);
+}
+/* steel pole behind the gantry */
+.pit-lights::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -3.5rem;
+  right: -3.5rem;
+  top: 0.9rem;
+  height: 1.1rem;
+  background: linear-gradient(180deg, #c9cbce 0%, #9a9da2 45%, #74777c 100%);
+  border-radius: 2px;
+}
+/* mounting rail with bolts across the top */
+.pit-lights::after {
+  content: '';
+  position: absolute;
+  left: 0.4rem;
+  right: 0.4rem;
+  top: -0.75rem;
+  height: 0.55rem;
+  border-radius: 1px;
+  background:
+    radial-gradient(circle, #2b2c2e 0 1.6px, transparent 2.2px) 0 50% / 20% 100% repeat-x,
+    linear-gradient(180deg, #b9bbbe, #85888c);
+  background-position: 10% 50%, 0 0;
 }
 .pit-lights > span {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.15rem;
+  padding: 0.18rem;
+  background: linear-gradient(90deg, #1c1c1e, #141415 50%, #1b1b1d);
+  border-radius: 5px;
+  /* the outer ring fills the gaps between columns, so the pole doesn't show through */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    0 0 0 0.12rem #0d0d0e;
 }
+/* one lamp: square black housing, hood shading the top of the lens */
 .pit-lights i {
   position: relative;
   display: block;
-  width: 2.1rem;
-  height: 2.1rem;
-  background: #1a1716;
-  border-radius: 3px;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 40%, #232325, #101011 70%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.05),
+    inset 0 -1px 0 rgb(0 0 0 / 0.6);
 }
-/* the lens */
+.pit-lights i::before,
 .pit-lights i::after {
   content: '';
   position: absolute;
-  inset: 0.22rem;
+  inset: 0.24rem;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px #050404;
+}
+/* the lens: dark tinted glass, LED dots, a soft reflection, the hood's shadow at the top */
+.pit-lights i::after {
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.07) 0.7px, transparent 1.1px) 0 0 / 3px 3px,
+    radial-gradient(ellipse 60% 40% at 35% 25%, rgb(255 255 255 / 0.1), transparent 70%),
+    var(--lens);
+  box-shadow:
+    inset 0 7px 9px -3px rgb(0 0 0 / 0.85),
+    inset 0 0 0 2px #050505,
+    0 0 0 1px rgb(255 255 255 / 0.04);
   transition:
     background-color 0.12s,
-    box-shadow 0.12s;
+    box-shadow 0.15s,
+    filter 0.15s;
 }
-.pit-lights i.amber::after {
-  background: #2e2416;
+/* glow spilling around a lit lamp */
+.pit-lights i::before {
+  inset: -0.1rem;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
-.pit-lights i.green::after {
-  background: #0f2a26;
+.pit-lights i.amber {
+  --lens: radial-gradient(circle at 50% 55%, #3a2a12, #1d150a 75%);
 }
-.pit-lights i.red::after {
-  background: #2e1513;
+.pit-lights i.green {
+  --lens: radial-gradient(circle at 50% 55%, #123a34, #0a1d1b 75%);
 }
-.pit-lights > span.on i.red::after {
-  background: radial-gradient(circle, #ff8a5c 0%, #ff3b1f 45%, #d81a10 100%);
+.pit-lights i.red {
+  --lens: radial-gradient(circle at 50% 55%, #3a1712, #1c0b09 75%);
+}
+.pit-lights > span.on i.red {
+  --lens: radial-gradient(circle at 50% 50%, #ffd08a 0%, #ff8a3d 28%, #ff4a24 55%, #e4231a 78%, #a8140f 100%);
+}
+.pit-lights > span.on i.red::after,
+.pit-lights.go i.green::after {
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.28) 0.7px, transparent 1.2px) 0 0 / 3px 3px,
+    radial-gradient(ellipse 60% 40% at 35% 25%, rgb(255 255 255 / 0.18), transparent 70%),
+    var(--lens);
   box-shadow:
-    inset 0 0 0 2px #050404,
-    0 0 14px 2px rgb(255 50 25 / 0.55);
+    inset 0 7px 9px -3px rgb(0 0 0 / 0.55),
+    inset 0 0 0 2px #050505;
+}
+.pit-lights > span.on i.red::before {
+  opacity: 1;
+  box-shadow: 0 0 18px 4px rgb(255 60 25 / 0.55);
+}
+.pit-lights.go > span i.red {
+  --lens: radial-gradient(circle at 50% 55%, #3a1712, #1c0b09 75%);
 }
 .pit-lights.go > span i.red::after {
-  background: #2e1513;
-  box-shadow: inset 0 0 0 2px #050404;
-}
-.pit-lights.go > span i.green::after {
-  background: radial-gradient(circle, #9dffb8 0%, #22e05e 45%, #0fae43 100%);
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.07) 0.7px, transparent 1.1px) 0 0 / 3px 3px,
+    radial-gradient(ellipse 60% 40% at 35% 25%, rgb(255 255 255 / 0.1), transparent 70%),
+    var(--lens);
   box-shadow:
-    inset 0 0 0 2px #050404,
-    0 0 14px 2px rgb(30 220 90 / 0.55);
+    inset 0 7px 9px -3px rgb(0 0 0 / 0.85),
+    inset 0 0 0 2px #050505;
+}
+.pit-lights.go > span i.red::before {
+  opacity: 0;
+}
+.pit-lights.go i.green {
+  --lens: radial-gradient(circle at 50% 50%, #d6ffe0 0%, #6dff9a 28%, #22e05e 58%, #10a845 82%, #0b7a33 100%);
+}
+.pit-lights.go i.green::before {
+  opacity: 1;
+  box-shadow: 0 0 18px 4px rgb(40 230 100 / 0.5);
 }
 .pit-h {
   font-size: clamp(2rem, 1.2rem + 2.5vw, 3.2rem);
