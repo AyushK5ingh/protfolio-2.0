@@ -855,9 +855,9 @@ function bootWithPit(signal: AbortSignal) {
     later(() => root.classList.remove('intro-go'), 2800);
   };
   const lightsOut = () => {
-    // all five red, a beat, then every lamp turns green together, and away
+    // all five red and loading done: a beat, then every lamp turns green together, and away
     later(() => {
-      lamps[0]?.parentElement?.classList.add('go');
+      gantry?.classList.add('go');
       if (stepEl) stepEl.textContent = 'Green light';
       const h = $('.pit-h', pit);
       if (h) {
@@ -866,16 +866,22 @@ function bootWithPit(signal: AbortSignal) {
         h.replaceChildren('Away we ', em);
       }
       later(lift, 550);
-    }, 420);
+    }, 300);
   };
+  // the red pairs come on one column every 0.2 s (a CSS animation, so it keeps time even while
+  // the car is being set up), then hold until the car is loaded
+  const gantry = $('.pit-lights', pit);
+  gantry?.classList.add('run');
+  const SEQUENCE = 200 + lamps.length * 200; // last pair is on at this point
+  const t0 = performance.now();
   const tick = () => {
     // the display catches up with the real progress at a readable pace (no instant 100%)
     shown = Math.min(target, shown + clamp((target - shown) * 0.12, 0.004, 0.04));
     if (bar) bar.style.transform = `scaleX(${shown.toFixed(3)})`;
     if (pctEl) pctEl.textContent = `${Math.round(shown * 100)}%`;
-    lamps.forEach((l, i) => l.classList.toggle('on', shown >= (i + 1) / lamps.length - 0.001));
     if (stepEl && !loaded) stepEl.textContent = detail ? `${label} · ${detail}` : label;
-    if (loaded && shown >= 0.999) return lightsOut();
+    // green only once the car is fully loaded (bar at 100%) and all five reds are on
+    if (loaded && shown >= 0.999 && performance.now() - t0 >= SEQUENCE) return lightsOut();
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

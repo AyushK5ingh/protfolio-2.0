@@ -1441,8 +1441,18 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     }
     return p;
   };
-  // Cars download only when "Next car" is pressed: no background downloads, so a visit costs
-  // just the first car. The current car stays parked while the next one downloads.
+  // One car ahead: once a car is on screen, the next one in the list downloads in the background
+  // and is built when the visitor is idle, so "Next car" swaps at once. Skipped with Data Saver.
+  let aheadTimer = 0;
+  const queueAhead = (delay = 0) => {
+    clearTimeout(aheadTimer);
+    if (saveData || models.length < 2) return;
+    aheadTimer = window.setTimeout(() => {
+      if (disposed || swapping || loading || modelIndex < 0) return;
+      const t = (modelIndex + 1) % models.length;
+      if (preload?.index !== t) preloadTarget(t);
+    }, delay);
+  };
   const preloadTarget = (target: number) => {
     dropPreload();
     // download now (network only, no main-thread work)…
@@ -1602,6 +1612,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
       swapBoost = 0;
       swapping = false;
     }
+    queueAhead(1500); // and fetch the one after it
   };
 
   resize();
@@ -1640,6 +1651,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
         markReady();
         firstReady();
         onReady?.();
+        queueAhead(3500); // after the entrance has settled
       }
     });
   } else {
@@ -1653,6 +1665,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   const dispose = () => {
     disposed = true;
     clearTimeout(preloadTimer);
+    clearTimeout(aheadTimer);
     dropPreload();
     lineEls.forEach((l) => { l.path.remove(); l.pulse.remove(); l.dot.remove(); });
     if (modelRoot) disposeTree(modelRoot);
