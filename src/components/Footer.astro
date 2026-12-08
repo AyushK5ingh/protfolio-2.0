@@ -1,5 +1,4 @@
 ---
-import Mark from './Mark.astro';
 import { profile } from '../data/site';
 const year = new Date().getFullYear();
 const social = (label: string) => profile.socials.find((s) => s.label === label)!;
@@ -10,7 +9,7 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
   <div class="wrap reach">
     <div class="reach-head">
       <p class="label"><span class="num">§06</span> Get in touch</p>
-      <h2>Let’s build <em><Mark v={2}>something.</Mark></em></h2>
+      <h2>Let’s build <em>something.</em></h2>
       <p class="reach-sub">I read everything: roles, open-source collaborations, or questions about anything on this page. Email is the quickest way to reach me.</p>
     </div>
 

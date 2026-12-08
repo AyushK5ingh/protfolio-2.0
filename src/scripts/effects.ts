@@ -1274,23 +1274,6 @@ function initSectors(signal: AbortSignal) {
   onCleanup(() => sectors.forEach((s) => { s.num.classList.remove('sec-live', 'sec-done', 'sec-best'); s.num.removeAttribute('title'); }));
 }
 
-/* Hand-drawn underlines draw themselves in when their phrase comes into view. */
-function initMarks() {
-  const marks = $$('.mark');
-  if (!marks.length) return;
-  if (reduce()) return marks.forEach((m) => m.classList.add('is-drawn'));
-  const io = new IntersectionObserver(
-    (entries) => entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      e.target.classList.add('is-drawn');
-      io.unobserve(e.target);
-    }),
-    { threshold: 0.9 },
-  );
-  marks.forEach((m) => io.observe(m));
-  onCleanup(() => io.disconnect());
-}
-
 /* ---------------------------------------------------------------------
    17. Console note for the curious
    --------------------------------------------------------------------- */
@@ -1323,7 +1306,6 @@ function init() {
   initCountUp();
   initScroll(signal);
   initSectors(signal);
-  initMarks();
   initContact(signal);
   initScrollspy(signal);
   initSmoothAnchors(signal);
