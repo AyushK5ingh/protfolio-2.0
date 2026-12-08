@@ -24,16 +24,27 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL('/og.png', Astro.site).href;
 const ogAlt = `${profile.name}: I build AI products end to end, and ship them fast.`;
 
-const jsonLd = {
-  '@context': 'https://schema.org',
+// Structured data for search: who this is (Person) and the site that is theirs (WebSite)
+const person = {
   '@type': 'Person',
+  '@id': `${Astro.site}#person`,
   name: profile.name,
   url: profile.url,
+  image: new URL('/og.png', Astro.site).href,
+  description: profile.description,
   jobTitle: experience[0].title,
   worksFor: { '@type': 'Organization', name: experience[0].company },
   address: { '@type': 'PostalAddress', addressLocality: 'Bengaluru', addressCountry: 'IN' },
   alumniOf: { '@type': 'CollegeOrUniversity', name: 'Ajay Kumar Garg Engineering College' },
+  knowsAbout: ['AI engineering', 'LLM integration', 'Agent workflows', 'Machine learning', 'TypeScript', 'Go', 'Python', 'React', 'Next.js', 'Node.js', 'PostgreSQL'],
   sameAs: profile.socials.map((s) => s.href),
+};
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    person,
+    { '@type': 'WebSite', '@id': `${Astro.site}#website`, url: Astro.site?.href, name: profile.name, author: { '@id': `${Astro.site}#person` } },
+  ],
 };
 ---
 
@@ -70,6 +81,11 @@ const jsonLd = {
 
     <ClientRouter />
 
+    <!-- Vercel Web Analytics: cookieless page views (turn it on in the Vercel dashboard:
+         Project → Analytics). Served by Vercel; on a local preview the script is simply absent. -->
+    <script is:inline>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+    <script is:inline defer src="/_vercel/insights/script.js"></script>
+
     <!-- Theme + motion flag: runs before paint (and after every client-side swap). -->
     <script is:inline>
       (() => {
@@ -83,6 +99,9 @@ const jsonLd = {
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('fx');
           // Version: 'lite' (optimised, no 3D cars) or 'full'. Unchosen on the home page → the gate.
           try {
+            // ?v=lite or ?v=full in a link opens that version directly (skips the chooser)
+            const v = doc === document ? new URLSearchParams(location.search).get('v') : null;
+            if (v === 'lite' || v === 'full') sessionStorage.setItem('mode', v);
             const mode = sessionStorage.getItem('mode');
             if (mode) doc.documentElement.dataset.mode = mode;
             if (doc === document && location.pathname === '/' && !mode) doc.documentElement.classList.add('gate-on');

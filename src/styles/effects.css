@@ -15,6 +15,11 @@
 html.gate-on {
   overflow: hidden;
 }
+/* while the chooser is up (not yet lifting), don't paint the hero behind it: the chooser is what
+   is on screen, so it is also what counts as the page's main content for loading metrics */
+html.gate-on:has(.gate:not(.is-leaving)) .hero {
+  visibility: hidden;
+}
 html.gate-on .gate {
   display: grid;
   place-items: center;
