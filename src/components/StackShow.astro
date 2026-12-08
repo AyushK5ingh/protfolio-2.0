@@ -56,13 +56,46 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
     toolText.forEach((_, t) => (t.textContent = ''));
     root.classList.add('is-armed'); // hides lines, tools and [OK]s until they're printed
 
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // Keep up with the reader: the faster you scroll, the faster it types (same idea as the
+    // page's reveal animations); scroll mostly past it and it finishes at once.
+    let speed = 0, lastY = scrollY, lastT = performance.now();
+    const onScroll = () => {
+      const now = performance.now();
+      speed = speed * 0.5 + (Math.abs(scrollY - lastY) / Math.max(1, now - lastT)) * 0.5;
+      lastY = scrollY;
+      lastT = now;
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    const passed = () => {
+      const r = root.getBoundingClientRect();
+      return r.bottom < innerHeight * 0.3 || r.top > innerHeight;
+    };
+    /** 1 at reading pace, down to 0.15 when scrolling fast */
+    const pace = () => {
+      const v = performance.now() - lastT > 160 ? 0 : speed;
+      return Math.min(1, Math.max(0.15, 1 - (v - 0.6) / 3));
+    };
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms * pace()));
+    let done = false;
+    /** print everything that is left, at once */
+    function finish() {
+      if (done) return;
+      done = true;
+      removeEventListener('scroll', onScroll);
+      typed.forEach(([el, text]) => (el.textContent = text));
+      toolText.forEach((text, t) => (t.textContent = text));
+      root.querySelectorAll('.tm-l, .tm-tool, .tm-ok').forEach((el) => el.classList.add('is-shown'));
+      caret.remove();
+      root.classList.remove('is-armed');
+    }
     const caret = document.createElement('span');
     caret.className = 'tm-caret tm-caret-live';
 
     async function type(el: HTMLElement, text: string, speed: number, step = 1) {
       // the cursor rides inside the element being typed, so nothing around it shifts
       for (let i = step; i < text.length + step; i += step) {
+        if (done) return;
+        if (passed()) return finish();
         el.textContent = text.slice(0, i);
         el.append(caret);
         await sleep(speed + Math.random() * speed);
@@ -71,6 +104,8 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
     }
     async function play() {
       for (const line of lines) {
+        if (done) return;
+        if (passed()) return finish();
         line.classList.add('is-shown');
         for (const [el, text] of typed.filter(([el]) => line.contains(el))) {
           await type(el, text, el.classList.contains('tm-cmd') ? 40 : 7);
@@ -84,8 +119,7 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
         line.querySelector('.tm-ok')?.classList.add('is-shown');
         await sleep(tools.length ? 70 : 120);
       }
-      caret.remove();
-      root.classList.remove('is-armed');
+      finish();
     }
     const io = new IntersectionObserver(
       ([e]) => {
