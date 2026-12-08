@@ -33,7 +33,6 @@ export const ticker: { value: string; label: string }[] = [
   { value: '99.6%', label: 'recall on enterprise data' },
   { value: '14', label: 'open-source PRs merged' },
   { value: '300+', label: 'DSA problems in C++' },
-  { value: 'GSoC', label: 'pre-selected' },
 ];
 
 export const now = {
@@ -286,7 +285,6 @@ export const education = {
 };
 
 export const achievements = [
-  'Pre-selected for Google Summer of Code (GSoC).',
   '300+ algorithmic problems solved on LeetCode and CodeChef, in C++.',
 ];
 
