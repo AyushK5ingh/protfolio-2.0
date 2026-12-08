@@ -790,7 +790,7 @@ const setMode = (m: Mode) => {
   try { sessionStorage.setItem('mode', m); } catch {}
 };
 /** Hooks for a car that waits off-stage and rolls in once loaded. */
-type IntroHooks = { progress: (p: number, label: string) => void; ready: () => void; car: (c: CarHandle) => void };
+type IntroHooks = { progress: (p: number, label: string, detail?: string) => void; ready: () => void; car: (c: CarHandle) => void };
 
 function initStage(signal: AbortSignal) {
   if (!$('.hero')) return; // only the home page has a stage
@@ -806,16 +806,87 @@ function initStage(signal: AbortSignal) {
     return;
   }
   root.classList.remove('gate-on');
+  const pit = getMode() === 'full' && (root.classList.contains('pit-on') || wantsPit());
   // every arrival on the home page (reload, Lite/Full switch) gets the same entrance as after
   // the gate: header drops in, hero pieces rise in sequence, the drawing or car fades up
-  if (!reduce()) {
+  // (behind the loading screen it plays when the screen lifts instead)
+  if (!reduce() && !pit) {
     root.classList.add('intro-go');
     const t = setTimeout(() => root.classList.remove('intro-go'), 2600);
     onCleanup(() => { clearTimeout(t); root.classList.remove('intro-go'); });
   }
   if (getMode() === 'lite') initHeroNet(signal);
+  else if (pit) bootWithPit(signal);
   else if (rollIn) bootCarRollIn(signal);
   else initHero3D(signal);
+}
+
+/** The Full version's loading screen: first Full load of the session, desktop, motion allowed. */
+function wantsPit() {
+  if (reduce() || innerWidth < 1100 || !$('.pit')) return false;
+  try { return !sessionStorage.getItem('pit-seen'); } catch { return false; }
+}
+
+/** Loading screen: start lights fill with the real download, lights out, curtain up, car rolls in. */
+function bootWithPit(signal: AbortSignal) {
+  const pit = $('.pit');
+  if (!pit) return bootCarRollIn(signal);
+  root.classList.add('pit-on');
+  try { sessionStorage.setItem('pit-seen', '1'); } catch {}
+  const lamps = $$('.pit-lights > span', pit);
+  const bar = $('.pit-bar span', pit);
+  const stepEl = $('.pit-step', pit);
+  const pctEl = $('.pit-pct', pit);
+  const skip = $<HTMLButtonElement>('.pit-skip', pit);
+  let target = 0.02, shown = 0, label = 'Starting engine', detail = '';
+  let loaded = false, lifted = false, raf = 0;
+  let car: CarHandle | null = null;
+  const timers: number[] = [];
+  const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
+
+  const lift = () => {
+    if (lifted) return;
+    lifted = true;
+    cancelAnimationFrame(raf);
+    pit.classList.add('is-leaving');
+    root.classList.add('intro-go');
+    later(() => void car?.rollIn(), 250);
+    later(() => { root.classList.remove('pit-on'); pit.classList.remove('is-leaving'); }, 780);
+    later(() => root.classList.remove('intro-go'), 2800);
+  };
+  const lightsOut = () => {
+    // all five on, a beat, then out together, and away
+    if (stepEl) stepEl.textContent = 'Lights out and away we go';
+    later(() => { lamps.forEach((l) => l.classList.remove('on')); later(lift, 320); }, 420);
+  };
+  const tick = () => {
+    // the display catches up with the real progress at a readable pace (no instant 100%)
+    shown = Math.min(target, shown + clamp((target - shown) * 0.12, 0.004, 0.04));
+    if (bar) bar.style.transform = `scaleX(${shown.toFixed(3)})`;
+    if (pctEl) pctEl.textContent = `${Math.round(shown * 100)}%`;
+    lamps.forEach((l, i) => l.classList.toggle('on', shown >= (i + 1) / lamps.length - 0.001));
+    if (stepEl && !loaded) stepEl.textContent = detail ? `${label} · ${detail}` : label;
+    if (loaded && shown >= 0.999) return lightsOut();
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+
+  // slow connection: offer a way in after a few seconds, and never hold the page forever
+  later(() => { if (skip) skip.hidden = false; }, 3000);
+  later(lift, 20000);
+  skip?.addEventListener('click', lift, { signal });
+
+  initHero3D(signal, {
+    progress: (p, l, d) => { target = Math.max(target, p); label = l; detail = d ?? ''; },
+    ready: () => { loaded = true; target = 1; },
+    car: (c) => { car = c; if (lifted) void c.rollIn(); },
+  });
+  onCleanup(() => {
+    cancelAnimationFrame(raf);
+    timers.forEach(clearTimeout);
+    root.classList.remove('pit-on');
+    pit.classList.remove('is-leaving');
+  });
 }
 
 /** Full version, just chosen: load the car at once, keep it off-stage, roll it in when ready. */
@@ -851,10 +922,10 @@ function initModeSwitch(signal: AbortSignal) {
 
 function initGate(gate: HTMLElement, signal: AbortSignal) {
   let chosen = false;
-  const leave = () => {
+  const leave = (entrance = true) => {
     // the curtain lifts while the page animates in underneath
     gate.classList.add('is-leaving');
-    root.classList.add('intro-go');
+    if (entrance) root.classList.add('intro-go');
     dispatchEvent(new Event('intro:done'));
     setTimeout(() => {
       root.classList.remove('gate-on');
@@ -868,7 +939,11 @@ function initGate(gate: HTMLElement, signal: AbortSignal) {
     chosen = true;
     setMode(m);
     if (m === 'lite') initHeroNet(signal);
-    else bootCarRollIn(signal);
+    else if (wantsPit()) {
+      // the loading screen takes over from the gate; the entrance plays when it lifts
+      bootWithPit(signal);
+      return leave(false);
+    } else bootCarRollIn(signal);
     leave();
   };
   gate.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
@@ -1006,10 +1081,19 @@ function initHero3D(signal: AbortSignal, intro?: IntroHooks) {
     const index = pickModel(models);
     let eng = 0;
     let dl = index >= 0 ? 0 : 1;
+    const size = index >= 0 ? (innerWidth < 1100 ? all[index].mobileBytes : all[index].bytes) : undefined;
+    const mb = (n: number) => (n / 1e6).toFixed(1);
     const report = () =>
-      intro?.progress(0.04 + 0.12 * eng + 0.64 * dl, dl < 1 ? 'Fuelling up' : eng < 1 ? 'Starting engine' : 'Warming the tyres');
+      intro?.progress(
+        0.04 + 0.12 * eng + 0.64 * dl,
+        dl < 1 ? 'Fuelling up' : eng < 1 ? 'Starting engine' : 'Warming the tyres',
+        dl < 1 && size ? `${mb(dl * size)} / ${mb(size)} MB` : undefined,
+      );
     const buffer = index >= 0 ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); }) : undefined;
     buffer?.catch(() => {}); // failures are handled where it is awaited (built-in car fallback)
+    // the cars' texture transcoder: warm the HTTP cache now, alongside the model, so the 3D
+    // engine finds it ready instead of starting its download after the car has arrived
+    if (index >= 0) for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) fetch(`/basis/${f}`).catch(() => {});
     const { mountCar3D } = await engine;
     eng = 1;
     report();

@@ -127,6 +127,11 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     canvas.remove();
     return { dispose: () => {}, next: () => {}, rollIn: async () => {} };
   }
+  // GPU-compressed (KTX2 / Basis) textures: transcoded in a worker to whatever the GPU supports.
+  // Its transcoder is fetched right away, before the (slow) scene setup below, so it downloads
+  // alongside the first car instead of after it.
+  const ktx2Loader = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer);
+  if (models.length) void ktx2Loader.init().catch(() => {});
   // Sharp on high-density desktop screens; phones stay at 1.5. Adaptive quality drops to 1 if slow.
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth >= 1100 ? 2 : 1.5));
   // Khronos PBR Neutral: keeps reds red (ACES pushes them orange), reads like a product shot
@@ -882,9 +887,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   let modelIndex = -1;
   let loading = false;
   const markReady = () => container.classList.add('is-ready');
-  // GPU-compressed (KTX2 / Basis) textures: transcoded in a worker to whatever the GPU supports
-  let ktx2Loader: KTX2Loader | null = null;
-  const ktx2 = () => (ktx2Loader ??= new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer));
+  const ktx2 = () => ktx2Loader;
   const centerOf = (o: Object3D) => new Box3().setFromObject(o).getCenter(new Vector3());
   const matNames = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => m.name).join(' ');
   const GENERIC = /^(object|mesh|node|group|primitive)?[\s_.\-\d]*$/i;

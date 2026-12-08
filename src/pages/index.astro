@@ -37,6 +37,21 @@ const ossStream = [...pullRequests, ...openPullRequests].map((p) => `${p.repo.sp
     </div>
   </div>
 
+  <!-- Full version loading screen (first Full load per session, desktop): start lights fill as the
+       car downloads; lights out, the curtain lifts and the car rolls in. Hidden unless html.pit-on. -->
+  <div class="pit" role="status" aria-live="polite">
+    <div class="pit-inner">
+      <p class="label pit-who"><span class="num">§00</span> Pit lane</p>
+      <div class="pit-lights" aria-hidden="true">
+        <span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span>
+      </div>
+      <h2 class="pit-h">Lights out <em>soon.</em></h2>
+      <div class="pit-bar" aria-hidden="true"><span></span></div>
+      <p class="pit-status mono"><span class="pit-step">Starting engine</span><span class="pit-pct">0%</span></p>
+      <button class="pit-skip mono" type="button" hidden>Skip, go in now →</button>
+    </div>
+  </div>
+
   <!-- Optimised version: signal rail down the left margin (built by initRail in effects.ts) -->
   <div class="rail" aria-hidden="true"></div>
 

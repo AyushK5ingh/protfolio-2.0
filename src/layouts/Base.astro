@@ -78,7 +78,12 @@ const jsonLd = {
             if (mode) doc.documentElement.dataset.mode = mode;
             if (doc === document && location.pathname === '/' && !mode) doc.documentElement.classList.add('gate-on');
             // version already chosen: start the page entrance before the first paint (no flash)
-            if (doc === document && location.pathname === '/' && mode && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('intro-go');
+            if (doc === document && location.pathname === '/' && mode && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              // first Full load of the session on desktop: the loading screen covers the page
+              // (the entrance plays when it lifts); otherwise the entrance starts right away
+              const pit = mode === 'full' && innerWidth >= 1100 && !sessionStorage.getItem('pit-seen');
+              doc.documentElement.classList.add(pit ? 'pit-on' : 'intro-go');
+            }
           } catch (_) {}
         };
         apply(document);

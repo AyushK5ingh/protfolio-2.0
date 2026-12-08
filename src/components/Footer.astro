@@ -231,4 +231,48 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
       display: none;
     }
   }
+  /* short screens (small laptops, landscape tablets, small phones): tighter spacing so the
+     footer still fits in exactly one screen */
+  @media (max-height: 700px) {
+    .reach {
+      padding-block: 0.9rem 0.7rem;
+    }
+    .reach-head h2 {
+      margin-top: 0.4rem;
+    }
+    .reach-sub {
+      margin-top: 0.45rem;
+      line-height: 1.35;
+    }
+    .reach-grid {
+      margin-top: 0.9rem;
+    }
+    .reach-item {
+      padding-block: 0.45rem 0.55rem;
+      gap: 0.25rem;
+    }
+    .reach-email .reach-val {
+      font-size: clamp(1.25rem, 0.9rem + 1vw, 1.6rem);
+    }
+    .reach-foot {
+      padding-top: 0.6rem;
+    }
+  }
+  @media (max-height: 700px) and (max-width: 560px) {
+    .reach-head h2 {
+      font-size: clamp(1.8rem, 8.5vw, 2.2rem);
+    }
+    .reach-sub {
+      font-size: 0.9rem;
+    }
+    .reach-val {
+      font-size: 0.98rem;
+    }
+    .reach-email .reach-val {
+      font-size: 1.2rem;
+    }
+    .reach-item {
+      padding-block: 0.4rem 0.45rem;
+    }
+  }
 </style>
