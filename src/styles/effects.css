@@ -620,10 +620,10 @@ html.pit-on .pit {
   --on: radial-gradient(circle at 50% 50%, #ffd08a 0%, #ff8a3d 28%, #ff4a24 55%, #e4231a 78%, #a8140f 100%);
   --glow: rgb(255 60 25 / 0.55);
 }
-/* the start sequence: one red pair every 0.2 s, left to right, then they hold */
+/* the start sequence: one red pair every 0.5 s, left to right, then they hold until loaded */
 .pit-lights.run i.red::after {
   animation: lamp-on 0.06s linear both;
-  animation-delay: calc(0.2s + var(--col) * 0.2s);
+  animation-delay: calc(0.5s + var(--col) * 0.5s);
 }
 @keyframes lamp-on {
   from {
