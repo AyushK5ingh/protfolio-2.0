@@ -13,7 +13,7 @@ export const profile = {
   // the footer decodes it only when a visitor taps 'Show number'
   phoneEnc: 'NTQ5MTg3Nzk3ODE5Kw==',
   url: 'https://www.ayushk5ingh.tech',
-  resume: 'https://drive.google.com/file/d/1_DXBJJjtbSq97SvSdv6LX98GWWdWXGIX/view?usp=drive_link',
+  resume: 'https://drive.google.com/file/d/1mLJAtsP4-CAXUaq-Q3lp1SxjCNb4E_oX/view?usp=sharing',
   description:
     'Ayush Kumar Singh is an AI and full-stack software engineer who ships LLM-powered products end to end. SDE at GoComet, previously ML at Nestlé India.',
   socials: [
