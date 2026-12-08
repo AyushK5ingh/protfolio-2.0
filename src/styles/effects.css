@@ -605,7 +605,8 @@ html.pit-on .pit {
     0 0 18px 4px var(--glow, transparent);
   opacity: 0;
   will-change: opacity;
-  transition: opacity 0.1s linear;
+  /* LEDs: on and off instantly, no fade */
+  transition: none;
 }
 .pit-lights i.amber {
   --off: radial-gradient(circle at 50% 55%, #3a2a12, #1d150a 75%);
@@ -622,7 +623,7 @@ html.pit-on .pit {
 }
 /* the start sequence: one red pair every 1 s (as in F1), left to right, then they hold until loaded */
 .pit-lights.run i.red::after {
-  animation: lamp-on 0.06s linear both;
+  animation: lamp-on 1ms steps(1, start) both;
   animation-delay: calc(1s + var(--col) * 1s);
 }
 @keyframes lamp-on {
