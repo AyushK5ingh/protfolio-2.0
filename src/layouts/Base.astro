@@ -85,6 +85,9 @@ const jsonLd = {
          Project → Analytics). Served by Vercel; on a local preview the script is simply absent. -->
     <script is:inline>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
     <script is:inline defer src="/_vercel/insights/script.js"></script>
+    <!-- Vercel Speed Insights: real visitors' loading metrics (LCP, INP, CLS) per page -->
+    <script is:inline>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
+    <script is:inline defer src="/_vercel/speed-insights/script.js"></script>
 
     <!-- Theme + motion flag: runs before paint (and after every client-side swap). -->
     <script is:inline>
