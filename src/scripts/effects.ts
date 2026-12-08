@@ -93,10 +93,10 @@ function initClock() {
 function initScroll(signal: AbortSignal) {
   const bar = $('.progress span');
   const top = $<HTMLButtonElement>('.to-top');
-  const ring = $<SVGCircleElement>('.to-top circle.fg');
+  const ring = $<SVGRectElement>('.to-top .fg'); // square outline that fills with scroll progress
   const hero = $('.hero h1');
   const heroIntro = $('.hero .intro');
-  const circumference = ring ? 2 * Math.PI * Number(ring.getAttribute('r')) : 0;
+  const circumference = 100; // the outline's pathLength
   if (ring) ring.style.strokeDasharray = String(circumference);
 
   let ticking = false;

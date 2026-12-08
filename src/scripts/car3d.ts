@@ -467,6 +467,9 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
   readTheme();
   const themeObs = new MutationObserver(() => { readTheme(); dirty = true; if (reduce) render(); });
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  // a spec callout finished typing (Finale.astro): redraw so its leader line appears
+  const onCalloutDone = () => { dirty = true; };
+  addEventListener('callout:done', onCalloutDone);
 
   /* ---------------------------------------------------------------
      Scroll choreography
@@ -761,7 +764,9 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     let settling = false;
     const draw = (o: (typeof cols)[number], pt: Pt | undefined, isLeft: boolean) => {
       const el = lineEls[o.i];
-      const shown = o.c.classList.contains('is-in') || !o.c.hasAttribute('data-reveal');
+      // revealed, and (when the callouts type themselves out) only once this one has finished
+      const typing = !!o.c.closest<HTMLElement>('[data-typed]') && !o.c.classList.contains('is-done');
+      const shown = (o.c.classList.contains('is-in') || !o.c.hasAttribute('data-reveal')) && !typing;
       if (!pt || !shown) {
         el.path.setAttribute('d', '');
         el.dot.setAttribute('r', '0');
@@ -1652,6 +1657,7 @@ export function mountCar3D(container: HTMLElement, { reduce, models = [], onMode
     io.disconnect();
     ro.disconnect();
     themeObs.disconnect();
+    removeEventListener('callout:done', onCalloutDone);
     document.removeEventListener('visibilitychange', onVis);
     desktopMQ.removeEventListener('change', onMQ);
     disposables.forEach((d) => d.dispose());

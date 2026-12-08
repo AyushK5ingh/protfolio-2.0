@@ -1,7 +1,6 @@
 ---
 import { profile } from '../data/site';
 const year = new Date().getFullYear();
-const built = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const social = (label: string) => profile.socials.find((s) => s.label === label)!;
 const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
 ---
@@ -54,7 +53,6 @@ const links = ['LinkedIn', 'GitHub', 'X', 'LeetCode'].map(social);
 
     <div class="reach-foot mono">
       <span>© {year} {profile.name}</span>
-      <span>Built with Astro · last build {built}</span>
       <button class="kbd-hint" type="button" data-open-shortcuts>Press <kbd>?</kbd> for shortcuts</button>
       <button class="mode-switch" type="button" hidden></button>
       <span class="car-credit-line" hidden>3D car: <span class="car-credit"></span></span>

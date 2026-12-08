@@ -92,6 +92,8 @@ const parts = (c: (typeof specSheet)[number]) => {
         }
       }
       caret.remove();
+      p.c.classList.add('is-done');
+      dispatchEvent(new Event('callout:done')); // car3d draws this callout's leader line now
     }
     async function play() {
       for (const p of parts) {
