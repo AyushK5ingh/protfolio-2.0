@@ -1,49 +1,31 @@
-/** fetch() into an ArrayBuffer, reporting download progress (0–1) when the size is known. */
-export async function fetchWithProgress(url: string, onProgress?: (fraction: number) => void): Promise<ArrayBuffer> {
+/** fetch() into an ArrayBuffer, reporting download progress (0–1).
+    The total comes from the Content-Length header, or from `expectedBytes` when the server leaves
+    it out (compressed or chunked responses), so progress still moves instead of sitting at 0. */
+export async function fetchWithProgress(
+  url: string,
+  onProgress?: (fraction: number) => void,
+  expectedBytes?: number,
+): Promise<ArrayBuffer> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
-  const total = Number(res.headers.get('content-length')) || 0;
+  const total = Number(res.headers.get('content-length')) || expectedBytes || 0;
   if (!res.body || !total || !onProgress) {
     const buf = await res.arrayBuffer();
     onProgress?.(1);
     return buf;
   }
   const reader = res.body.getReader();
-  const out = new Uint8Array(total);
+  const chunks: Uint8Array[] = [];
   let received = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (received + value.length > out.length) {
-      // server sent more than it announced (e.g. compression): fall back to concatenation
-      const grown = new Uint8Array(received + value.length);
-      grown.set(out.subarray(0, received));
-      return finishGrow(reader, grown, received, value, onProgress);
-    }
-    out.set(value, received);
-    received += value.length;
-    onProgress(Math.min(1, received / total));
-  }
-  onProgress(1);
-  return out.buffer.slice(0, received);
-}
-
-async function finishGrow(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  buf: Uint8Array,
-  received: number,
-  first: Uint8Array,
-  onProgress: (f: number) => void,
-): Promise<ArrayBuffer> {
-  const chunks: Uint8Array[] = [buf.subarray(0, received), first];
-  let size = received + first.length;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
     chunks.push(value);
-    size += value.length;
+    received += value.length;
+    // an estimated total can be off: never report "done" before the stream actually ends
+    onProgress(Math.min(0.99, received / total));
   }
-  const out = new Uint8Array(size);
+  const out = new Uint8Array(received);
   let o = 0;
   for (const c of chunks) {
     out.set(c, o);

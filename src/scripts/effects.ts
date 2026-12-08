@@ -1105,7 +1105,7 @@ function initHero3D(signal: AbortSignal, intro?: IntroHooks) {
         dl < 1 ? 'Fuelling up' : eng < 1 ? 'Starting engine' : 'Warming the tyres',
         dl < 1 && size ? `${mb(dl * size)} / ${mb(size)} MB` : undefined,
       );
-    const buffer = index >= 0 ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); }) : undefined;
+    const buffer = index >= 0 ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); }, size) : undefined;
     buffer?.catch(() => {}); // failures are handled where it is awaited (built-in car fallback)
     // the cars' texture transcoder: warm the HTTP cache now, alongside the model, so the 3D
     // engine finds it ready instead of starting its download after the car has arrived
