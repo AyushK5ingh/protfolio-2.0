@@ -238,10 +238,31 @@ function initReveal() {
     return;
   }
 
+  // Scroll speed (px per ms, smoothed): reveals keep up with fast scrolling instead of fading in
+  // after you have already arrived.
+  let speed = 0, lastY = scrollY, lastT = performance.now();
+  const onScroll = () => {
+    const now = performance.now();
+    const dt = Math.max(1, now - lastT);
+    speed = speed * 0.5 + (Math.abs(scrollY - lastY) / dt) * 0.5;
+    lastY = scrollY;
+    lastT = now;
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onCleanup(() => removeEventListener('scroll', onScroll));
+  /** 1 at reading pace (up to ~600 px/s), down to 0.2 for a fast flick; ~instant for anything
+      already scrolled past (e.g. after a jump from the nav) */
+  const pace = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return 0.12;
+    const v = performance.now() - lastT > 160 ? 0 : speed; // stopped scrolling: full animation
+    return clamp(1 - (v - 0.6) / 3, 0.2, 1);
+  };
   const io = new IntersectionObserver(
     (entries) => {
       entries.forEach((e) => {
         if (!e.isIntersecting) return;
+        (e.target as HTMLElement).style.setProperty('--rs', pace(e.target).toFixed(2));
         e.target.classList.add('is-in');
         io.unobserve(e.target);
       });
