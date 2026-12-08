@@ -855,9 +855,18 @@ function bootWithPit(signal: AbortSignal) {
     later(() => root.classList.remove('intro-go'), 2800);
   };
   const lightsOut = () => {
-    // all five on, a beat, then out together, and away
-    if (stepEl) stepEl.textContent = 'Lights out and away we go';
-    later(() => { lamps.forEach((l) => l.classList.remove('on')); later(lift, 320); }, 420);
+    // all five red, a beat, then every lamp turns green together, and away
+    later(() => {
+      lamps[0]?.parentElement?.classList.add('go');
+      if (stepEl) stepEl.textContent = 'Green light';
+      const h = $('.pit-h', pit);
+      if (h) {
+        const em = document.createElement('em');
+        em.textContent = 'go.';
+        h.replaceChildren('Away we ', em);
+      }
+      later(lift, 550);
+    }, 420);
   };
   const tick = () => {
     // the display catches up with the real progress at a readable pace (no instant 100%)
