@@ -868,11 +868,11 @@ function bootWithPit(signal: AbortSignal) {
       later(lift, 550);
     }, 0);
   };
-  // the red pairs come on one column every 0.5 s (a CSS animation, so it keeps time even while
+  // the red pairs come on one column every 1 s, as in F1 (a CSS animation, so it keeps time even while
   // the car is being set up), then hold until the car is loaded
   const gantry = $('.pit-lights', pit);
   gantry?.classList.add('run');
-  const SEQUENCE = lamps.length * 500; // last pair is on at this point
+  const SEQUENCE = lamps.length * 1000; // last pair is on at this point
   const t0 = performance.now();
   const tick = () => {
     // the display catches up with the real progress at a readable pace (no instant 100%)
@@ -888,7 +888,7 @@ function bootWithPit(signal: AbortSignal) {
   raf = requestAnimationFrame(tick);
 
   // slow connection: offer a way in after a few seconds, and never hold the page forever
-  later(() => { if (skip) skip.hidden = false; }, 3000);
+  later(() => { if (skip) skip.hidden = false; }, 6000);
   later(lift, 20000);
   skip?.addEventListener('click', lift, { signal });
 
