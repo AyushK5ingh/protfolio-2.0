@@ -35,8 +35,16 @@ export const ticker: { value: string; label: string }[] = [
   { value: '300+', label: 'DSA problems in C++' },
 ];
 
+// "Now" panel. The month shown is the build's, so every deploy keeps it current. `reviewed` is when
+// the items were last checked: the build prints a reminder once that is more than 60 days old.
+const NOW_REVIEWED = '2026-12-08';
+const nowAgeDays = (Date.now() - Date.parse(NOW_REVIEWED)) / 86_400_000;
+if (nowAgeDays > 60) {
+  console.warn(`[site] The "Now" panel was last reviewed ${Math.round(nowAgeDays)} days ago (${NOW_REVIEWED}): check src/data/site.ts.`);
+}
 export const now = {
-  updated: 'Dec 2026',
+  updated: new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }),
+  reviewed: NOW_REVIEWED,
   items: [
     'LLM tooling and agent workflows at GoComet.',
     'AI side projects, built end to end.',

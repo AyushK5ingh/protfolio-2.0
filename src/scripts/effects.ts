@@ -57,6 +57,11 @@ function toggleTheme(origin?: { x: number; y: number }) {
 }
 
 function initTheme(signal: AbortSignal) {
+  // phones follow the system theme, live (the toggle is hidden there)
+  if (matchMedia('(max-width: 760px)').matches) {
+    const sys = matchMedia('(prefers-color-scheme: dark)');
+    sys.addEventListener('change', (e) => (document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'), { signal });
+  }
   const btn = $<HTMLButtonElement>('.theme-toggle');
   if (!btn) return;
   btn.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'dark'));
@@ -209,7 +214,7 @@ function initReveal() {
     // stagger among revealed siblings
     const sibs = el.parentElement ? Array.from(el.parentElement.children).filter((c) => c.matches(REVEAL_SELECTORS.join(','))) : [];
     const idx = Math.max(0, sibs.indexOf(el));
-    el.style.setProperty('--d', `${Math.min(idx, 10) * 70}ms`);
+    el.style.setProperty('--d', `${Math.min(idx, 8) * 55}ms`);
   });
 
   if (reduce()) {
@@ -226,7 +231,8 @@ function initReveal() {
         io.unobserve(e.target);
       });
     },
-    { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+    // start a little before the element is fully on screen, so fast scrolling never shows a late pop-in
+    { rootMargin: '0px 0px -2% 0px', threshold: 0.04 },
   );
   [...els, ...$$('.section')].forEach((el) => io.observe(el));
   onCleanup(() => io.disconnect());

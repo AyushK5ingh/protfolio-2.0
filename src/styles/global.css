@@ -345,3 +345,12 @@ html {
 html::-webkit-scrollbar {
   display: none;
 }
+
+/* Phones: always the Lite version with the system theme, so neither switch is offered */
+@media (max-width: 760px) {
+  .mode-toggle,
+  .theme-toggle,
+  .mode-switch {
+    display: none !important;
+  }
+}

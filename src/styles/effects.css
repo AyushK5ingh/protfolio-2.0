@@ -182,12 +182,14 @@ html.intro-go .hero-net {
 /* ---------- Scroll reveal ---------- */
 /* opacity + transform only: both run on the GPU. (A blur filter here repainted every revealed
    block on every frame the first time it scrolled in: up to 600 ms stalls.) */
+/* Reveals: a short rise with a long, soft settle; the fade finishes first so things look like
+   they settle into place rather than slide */
 .fx [data-reveal] {
   opacity: 0;
-  transform: translate3d(0, 28px, 0);
+  transform: translate3d(0, 18px, 0);
   transition:
-    opacity 0.9s var(--ease-out) var(--d, 0ms),
-    transform 0.9s var(--ease-out) var(--d, 0ms);
+    opacity 0.7s cubic-bezier(0.33, 1, 0.68, 1) var(--d, 0ms),
+    transform 1.1s var(--ease-out) var(--d, 0ms);
 }
 .fx [data-reveal].is-in {
   opacity: 1;
@@ -196,7 +198,7 @@ html.intro-go .hero-net {
 /* variants */
 .fx .tools > div[data-reveal],
 .fx .plain li[data-reveal] {
-  transform: translate3d(-24px, 0, 0);
+  transform: translate3d(-14px, 0, 0);
 }
 /* Clip the image, not the observed figure: a fully clipped target never intersects. */
 .fx .cover[data-reveal] {
@@ -214,7 +216,7 @@ html.intro-go .hero-net {
   clip-path: inset(0 0 0 0);
 }
 .fx .metrics > div[data-reveal] {
-  transform: translate3d(0, 16px, 0) scale(0.96);
+  transform: translate3d(0, 12px, 0) scale(0.98);
 }
 
 /* ---------- Section rules draw in from the left ---------- */

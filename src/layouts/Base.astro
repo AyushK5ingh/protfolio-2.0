@@ -93,10 +93,12 @@ const jsonLd = {
     <script is:inline>
       (() => {
         const apply = (doc) => {
-          let dark = false;
+          // phones: always the Lite version, and the theme follows the phone's system setting
+          const phone = matchMedia('(max-width: 760px)').matches;
+          let dark = matchMedia('(prefers-color-scheme: dark)').matches;
           try {
             const saved = localStorage.getItem('theme');
-            dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+            if (saved && !phone) dark = saved === 'dark';
           } catch (_) {}
           doc.documentElement.dataset.theme = dark ? 'dark' : 'light';
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) doc.documentElement.classList.add('fx');
@@ -105,6 +107,7 @@ const jsonLd = {
             // ?v=lite or ?v=full in a link opens that version directly (skips the chooser)
             const v = doc === document ? new URLSearchParams(location.search).get('v') : null;
             if (v === 'lite' || v === 'full') sessionStorage.setItem('mode', v);
+            if (phone) sessionStorage.setItem('mode', 'lite');
             const mode = sessionStorage.getItem('mode');
             if (mode) doc.documentElement.dataset.mode = mode;
             if (doc === document && location.pathname === '/' && !mode) doc.documentElement.classList.add('gate-on');
