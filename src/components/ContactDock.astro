@@ -9,6 +9,7 @@ const github = social('GitHub');
 ---
 
 <nav class="dock" aria-label={`Contact ${profile.shortName}`}>
+  <span class="dock-label mono" aria-hidden="true">Contact</span>
   <button class="dock-btn" type="button" data-dock="email" data-email={profile.email} data-tip="Email" aria-label="Email" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m4 7 8 6 8-6"></path></svg>
   </button>
@@ -35,19 +36,18 @@ const github = social('GitHub');
 </nav>
 
 <style>
+  /* a square tab flush to the left edge: hairline rules, mono label, red marker on hover,
+     same language as the rest of the page (no pills, no glass) */
   .dock {
     position: fixed;
     z-index: 40;
-    left: clamp(0.6rem, 1.6vw, 1.6rem);
+    left: 0;
     bottom: clamp(1rem, 3vw, 2rem);
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.35rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    backdrop-filter: saturate(1.2) blur(8px);
+    border-left: 0;
+    background: var(--paper);
     transition:
       opacity 0.3s var(--ease),
       transform 0.3s var(--ease);
@@ -58,30 +58,41 @@ const github = social('GitHub');
   }
   .dock:global(.is-tucked) {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateX(-100%);
     pointer-events: none;
+  }
+  .dock-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    align-self: center;
+    padding: 0.7rem 0;
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
   .dock-btn {
     position: relative;
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 50%;
+    width: 2.6rem;
+    height: 2.6rem;
     border: 0;
+    border-top: 1px solid var(--rule);
     background: none;
     color: var(--ink);
     cursor: pointer;
     text-decoration: none;
     transition:
       color 0.15s,
-      background-color 0.15s;
+      box-shadow 0.15s;
   }
   .dock-btn:hover,
   .dock-btn:focus-visible,
   .dock-btn[aria-expanded='true'] {
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
+    outline: none;
   }
   .dock-btn svg {
     width: 1.15rem;
@@ -100,7 +111,7 @@ const github = social('GitHub');
     top: 50%;
     transform: translate(-4px, -50%);
     padding: 0.25rem 0.55rem;
-    border-radius: 3px;
+    border-radius: 2px;
     background: var(--ink);
     color: var(--paper);
     font-family: var(--mono);
@@ -127,7 +138,7 @@ const github = social('GitHub');
     min-width: 15rem;
     padding: 0.9rem 1rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 6px;
+    border-radius: 2px;
     background: var(--paper);
     box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.55);
   }
@@ -174,15 +185,26 @@ const github = social('GitHub');
     border-color: var(--accent);
   }
 
-  /* phones and tablets: a horizontal pill at the bottom-left (the back-to-top button is right) */
+  /* phones and tablets: a horizontal strip flush to the bottom-left (back-to-top is right) */
   @media (max-width: 900px) {
     .dock {
       flex-direction: row;
-      bottom: clamp(1rem, 3vw, 2rem);
+    }
+    .dock-label {
+      display: none;
     }
     .dock-btn {
-      width: 2.6rem;
-      height: 2.6rem;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-top: 0;
+    }
+    .dock-btn + .dock-btn {
+      border-left: 1px solid var(--rule);
+    }
+    .dock-btn:hover,
+    .dock-btn:focus-visible,
+    .dock-btn[aria-expanded='true'] {
+      box-shadow: inset 0 -2px 0 var(--accent);
     }
     .dock-btn::after {
       display: none;
