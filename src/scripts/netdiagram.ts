@@ -1,8 +1,10 @@
 /* Optimised-version hero: a small convolutional network drawn as an SVG diagram.
-   An 8×8 input digit, a 3×3 kernel sweeping it (with projection lines into the conv feature map,
-   which fills in as it goes), a pooling stack, two dense layers and three outputs. When the sweep
-   finishes, a forward pass runs through the dense layers and the predicted class lights up.
-   Click to fire a pass. Pauses off screen; reduced motion shows the finished state, still.
+   A 10×10 handwritten digit, a 3×3 kernel sweeping it (projection lines into the conv feature
+   map, which fills in as it goes), a pooling stack, two dense layers and a 0–9 softmax. When the
+   sweep finishes, a forward pass runs through the dense layers and the probability bars fill in;
+   then the next digit is fed in. The scores come from how much the digit looks like each of the
+   ten templates, so the near-misses are believable (a 7 leaves a little on 1, a 3 on 8).
+   Click to skip ahead. Pauses off screen; reduced motion shows one finished pass, still.
    Colours come from CSS (.nd-* classes), so it follows the theme. No three.js. */
 
 type Opts = { reduce: boolean };
@@ -12,14 +14,55 @@ const NS = 'http://www.w3.org/2000/svg';
 const W = 560;
 const H = 380;
 
-// 8×8 bitmap of a handwritten "2"
-const DIGIT = ['00111100', '01100110', '00000110', '00001100', '00011000', '00110000', '01100000', '01111110'].map((r) =>
-  r.split('').map(Number),
-);
-const N = 8; // input size
+const N = 10; // input size
 const K = 3; // kernel size
-const F = N - K + 1; // conv map size (6)
-const P = F / 2; // pooled size (3)
+const F = N - K + 1; // conv map size (8)
+const P = F / 2; // pooled size (4)
+
+// 10×10 digits, 0–9 (recentred and softened below)
+const RAW = [
+  ['..........', '...####...', '..##..##..', '.##....##.', '.##....##.', '.##....##.', '.##....##.', '..##..##..', '...####...', '..........'],
+  ['..........', '....##....', '...###....', '..####....', '....##....', '....##....', '....##....', '....##....', '..######..', '..........'],
+  ['..........', '..#####...', '.##...##..', '......##..', '.....##...', '....##....', '...##.....', '..##......', '.#######..', '..........'],
+  ['..........', '..#####...', '.##...##..', '......##..', '...####...', '......##..', '......##..', '.##...##..', '..#####...', '..........'],
+  ['..........', '.....##...', '....###...', '...#.##...', '..#..##...', '.#######..', '.....##...', '.....##...', '.....##...', '..........'],
+  ['..........', '.######...', '.##.......', '.##.......', '.#####....', '.....##...', '.....##...', '.##..##...', '..####....', '..........'],
+  ['..........', '...###....', '..##......', '.##.......', '.#####....', '.##..##...', '.##..##...', '.##..##...', '..####....', '..........'],
+  ['..........', '.#######..', '......##..', '.....##...', '....##....', '....##....', '...##.....', '...##.....', '...##.....', '..........'],
+  ['..........', '..####....', '.##..##...', '.##..##...', '..####....', '.##..##...', '.##..##...', '.##..##...', '..####....', '..........'],
+  ['..........', '..####....', '.##..##...', '.##..##...', '..#####...', '.....##...', '.....##...', '....##....', '..###.....', '..........'],
+];
+/** centre the ink horizontally, then soften the edges so it reads like a scanned digit */
+const DIGITS: number[][][] = RAW.map((rows) => {
+  const bin = rows.map((r) => r.split('').map((c) => (c === '#' ? 1 : 0)));
+  const cols = bin[0].map((_, x) => bin.some((r) => r[x]));
+  const l = cols.indexOf(true), r = cols.lastIndexOf(true);
+  const shift = Math.round((N - 1 - r - l) / 2);
+  const s = bin.map((row) => row.map((_, x) => row[x - shift] ?? 0));
+  return s.map((row, y) =>
+    row.map((v, x) => {
+      let n = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += s[y + dy]?.[x + dx] ?? 0;
+      return Math.min(1, v * 0.85 + n * 0.07);
+    }),
+  );
+});
+const ORDER = [2, 7, 3, 5, 0, 8, 4, 9, 6, 1];
+
+/** class scores: cosine similarity to each template, through a softmax */
+const probsFor = (d: number) => {
+  const flat = (m: number[][]) => m.flat();
+  const a = flat(DIGITS[d]);
+  const sims = DIGITS.map((t) => {
+    const b = flat(t);
+    let ab = 0, aa = 0, bb = 0;
+    a.forEach((v, i) => { ab += v * b[i]; aa += v * v; bb += b[i] * b[i]; });
+    return ab / Math.sqrt(aa * bb);
+  });
+  const ex = sims.map((s) => Math.exp((s - 1) / 0.08));
+  const sum = ex.reduce((x, y) => x + y, 0);
+  return ex.map((e) => e / sum);
+};
 
 /** a plane drawn as a parallelogram: A top-left, B top-right (raised), D bottom-left */
 type Plane = { a: Pt; b: Pt; d: Pt };
@@ -40,75 +83,100 @@ const el = <T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, 
 };
 
 export function mountNetDiagram(container: HTMLElement, { reduce }: Opts): () => void {
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'nd', role: 'img', 'aria-label': 'Diagram of a small convolutional neural network classifying a handwritten digit' });
+  const svg = el('svg', {
+    viewBox: `0 0 ${W} ${H}`,
+    class: 'nd',
+    role: 'img',
+    'aria-label': 'Diagram of a small convolutional neural network reading handwritten digits and scoring each class from 0 to 9',
+  });
   const g = (cls: string) => el('g', { class: cls }, svg);
 
   /* ---------- layout ---------- */
-  const input = plane(20, 150, 70, 40, 120);
-  const convStack = [0, 1, 2, 3].map((i) => plane(150 + i * 10, 152, 48, 28, 96));
-  const poolStack = [0, 1, 2, 3, 4, 5].map((i) => plane(265 + i * 8, 168, 32, 19, 64));
+  const input = plane(14, 142, 86, 48, 140);
+  const convStack = [0, 1, 2, 3].map((i) => plane(136 + i * 9, 150, 60, 33, 110));
+  const poolStack = [0, 1, 2, 3, 4].map((i) => plane(252 + i * 7, 168, 38, 21, 74));
   const conv = convStack[convStack.length - 1];
   const pool = poolStack[poolStack.length - 1];
-  const col = (x: number, n: number, gap: number, cy = 190): Pt[] => Array.from({ length: n }, (_, i) => [x, cy + (i - (n - 1) / 2) * gap]);
-  const dense1 = col(398, 7, 33);
-  const dense2 = col(462, 5, 36);
-  const out = col(522, 3, 40);
-  const outLabels = ['1', '2', '7'];
-  const WIN = 1; // the network is right: it's a 2
+  const col = (x: number, n: number, gap: number, cy = 188): Pt[] => Array.from({ length: n }, (_, i) => [x, cy + (i - (n - 1) / 2) * gap]);
+  const dense1 = col(354, 8, 30);
+  const dense2 = col(402, 6, 36);
+  const out = col(448, 10, 25);
+  const BAR = 56; // bar track length
 
   /* ---------- static drawing ---------- */
   const edges = g('nd-edges');
-  // flatten cone from the pooled map into the first dense layer
   const poolRight: Pt = at(pool, 1, 0.5);
   for (const n of dense1) el('line', { x1: poolRight[0], y1: poolRight[1], x2: n[0], y2: n[1], class: 'nd-edge' }, edges);
   for (const a of dense1) for (const b of dense2) el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'nd-edge' }, edges);
   for (const a of dense2) for (const b of out) el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'nd-edge' }, edges);
 
   const planes = g('nd-planes');
-  // input image with its pixels and grid
   el('polygon', { points: quad(input, 0, 0, 1, 1), class: 'nd-plane nd-front' }, planes);
-  DIGIT.forEach((row, j) => row.forEach((on, i) => { if (on) el('polygon', { points: quad(input, i / N, j / N, (i + 1) / N, (j + 1) / N), class: 'nd-px' }, planes); }));
+  const px: SVGPolygonElement[] = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) px.push(el('polygon', { points: quad(input, i / N, j / N, (i + 1) / N, (j + 1) / N), class: 'nd-px' }, planes));
   for (let i = 1; i < N; i++) {
     const [p0, p1] = [at(input, i / N, 0), at(input, i / N, 1)];
     const [q0, q1] = [at(input, 0, i / N), at(input, 1, i / N)];
     el('line', { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: 'nd-grid' }, planes);
     el('line', { x1: q0[0], y1: q0[1], x2: q1[0], y2: q1[1], class: 'nd-grid' }, planes);
   }
-  // feature-map stacks (back planes fainter)
   convStack.forEach((p, i) => el('polygon', { points: quad(p, 0, 0, 1, 1), class: `nd-plane${i === convStack.length - 1 ? ' nd-front' : ''}` }, planes));
   poolStack.forEach((p, i) => el('polygon', { points: quad(p, 0, 0, 1, 1), class: `nd-plane${i === poolStack.length - 1 ? ' nd-front' : ''}` }, planes));
-  // activation cells on the front conv and pool maps (filled in as the kernel sweeps)
   const convCells: SVGPolygonElement[] = [];
   for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) convCells.push(el('polygon', { points: quad(conv, i / F, j / F, (i + 1) / F, (j + 1) / F), class: 'nd-act' }, planes));
   const poolCells: SVGPolygonElement[] = [];
   for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) poolCells.push(el('polygon', { points: quad(pool, i / P, j / P, (i + 1) / P, (j + 1) / P), class: 'nd-act' }, planes));
 
-  // kernel window + projection lines into the conv map
   const kernel = el('polygon', { class: 'nd-kernel' }, svg);
   const proj = [0, 1].map(() => el('line', { class: 'nd-proj' }, svg));
 
   const nodes = g('nd-nodes');
   const node = (p: Pt, r: number) => el('circle', { cx: p[0], cy: p[1], r, class: 'nd-node' }, nodes);
-  const d1 = dense1.map((p) => node(p, 5.5));
-  const d2 = dense2.map((p) => node(p, 5.5));
-  const o = out.map((p) => node(p, 7));
-  out.forEach((p, i) => { const t = el('text', { x: p[0] + 13, y: p[1] + 4, class: 'nd-out' }, nodes); t.textContent = outLabels[i]; });
+  const d1 = dense1.map((p) => node(p, 5));
+  const d2 = dense2.map((p) => node(p, 5));
+  const o = out.map((p) => node(p, 4));
+  // softmax read-out: digit, probability bar, percentage
+  const bars: SVGRectElement[] = [];
+  const pcts: SVGTextElement[] = [];
+  const digitTx: SVGTextElement[] = [];
+  out.forEach(([x, y], k) => {
+    const t = el('text', { x: x + 10, y: y + 3.5, class: 'nd-out' }, nodes);
+    t.textContent = String(k);
+    digitTx.push(t);
+    el('rect', { x: x + 22, y: y - 1.5, width: BAR, height: 3, class: 'nd-track' }, nodes);
+    bars.push(el('rect', { x: x + 22, y: y - 1.5, width: BAR, height: 3, class: 'nd-bar' }, nodes));
+    pcts.push(el('text', { x: x + 26 + BAR, y: y + 3, class: 'nd-pct' }, nodes));
+  });
 
   const labels = g('nd-labels');
-  ([[55, 'input'], [200, 'conv 3×3'], [300, 'pool'], [430, 'dense'], [522, 'out']] as const).forEach(([x, t]) => {
-    const e = el('text', { x, y: 350, class: 'nd-label', 'text-anchor': 'middle' }, labels);
-    e.textContent = t;
+  ([
+    [57, 'input', '10×10'],
+    [184, 'conv 3×3', '8×8×4'],
+    [292, 'pool', '4×4×4'],
+    [378, 'dense', 'relu'],
+    [500, 'softmax', '0–9'],
+  ] as const).forEach(([x, t, dim]) => {
+    el('text', { x, y: 338, class: 'nd-label', 'text-anchor': 'middle' }, labels).textContent = t;
+    el('text', { x, y: 352, class: 'nd-dim', 'text-anchor': 'middle' }, labels).textContent = dim;
   });
   const pulses = g('nd-pulses');
 
   container.appendChild(svg);
 
+  /* ---------- the current digit ---------- */
+  let turn = 0;
+  let digit = ORDER[0];
+  let img = DIGITS[digit];
+  const showDigit = () => {
+    px.forEach((p, k) => (p.style.fillOpacity = String(img[Math.floor(k / N)][k % N] * 0.88)));
+  };
+
   /* ---------- the convolution ---------- */
-  // activation of each conv cell = share of "ink" under the 3×3 window (a toy edge/blob detector)
+  // activation of each conv cell = share of "ink" under the 3×3 window (a toy blob detector)
   const actOf = (i: number, j: number) => {
     let s = 0;
-    for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) s += DIGIT[j + y][i + x];
-    return s / (K * K);
+    for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) s += img[j + y][i + x];
+    return Math.min(1, (s / (K * K)) * 1.4);
   };
   const setKernel = (i: number, j: number) => {
     kernel.setAttribute('points', quad(input, i / N, j / N, (i + K) / N, (j + K) / N));
@@ -121,44 +189,65 @@ export function mountNetDiagram(container: HTMLElement, { reduce }: Opts): () =>
   };
   const fillConv = (i: number, j: number) => {
     const c = convCells[j * F + i];
-    c.style.opacity = String(0.12 + actOf(i, j) * 0.8);
-    c.classList.add('on');
+    c.style.opacity = String(0.1 + actOf(i, j) * 0.85);
     // a pool cell is ready once its 2×2 block is done (bottom-right cell just filled)
     if (i % 2 === 1 && j % 2 === 1) {
-      const pi = (i - 1) / 2, pj = (j - 1) / 2;
       const m = Math.max(actOf(i - 1, j - 1), actOf(i, j - 1), actOf(i - 1, j), actOf(i, j));
-      const pc = poolCells[pj * P + pi];
-      pc.style.opacity = String(0.15 + m * 0.8);
-      pc.classList.add('on');
+      poolCells[((j - 1) / 2) * P + (i - 1) / 2].style.opacity = String(0.12 + m * 0.85);
     }
   };
-  const resetMaps = () => {
-    [...convCells, ...poolCells].forEach((c) => { c.classList.remove('on'); c.style.opacity = ''; });
+  const clearOutput = () => {
     [...d1, ...d2, ...o].forEach((n) => n.classList.remove('hot', 'win'));
+    bars.forEach((b) => { b.style.transform = 'scaleX(0)'; b.classList.remove('win'); });
+    pcts.forEach((t) => { t.textContent = ''; t.classList.remove('win'); });
+    digitTx.forEach((t) => t.classList.remove('win'));
+  };
+  const resetMaps = () => {
+    [...convCells, ...poolCells].forEach((c) => (c.style.opacity = ''));
+    clearOutput();
+  };
+  const showProbs = () => {
+    const pr = probsFor(digit);
+    const rank = pr.map((p, k) => [p, k] as const).sort((a, b) => b[0] - a[0]);
+    pr.forEach((p, k) => (bars[k].style.transform = `scaleX(${Math.max(p, 0.015).toFixed(3)})`));
+    const win = rank[0][1];
+    o[win].classList.add('hot', 'win');
+    bars[win].classList.add('win');
+    digitTx[win].classList.add('win');
+    // the winner and the runner-up get a number
+    rank.slice(0, 2).forEach(([p, k]) => { if (p >= 0.01) pcts[k].textContent = `${Math.round(p * 100)}%`; });
+    pcts[win].classList.add('win');
   };
 
   /* ---------- forward pass: pulses along the edges ---------- */
   type Pulse = { from: Pt; to: Pt; t0: number; dur: number; dot: SVGCircleElement; done: () => void };
   let active: Pulse[] = [];
   const pulse = (from: Pt, to: Pt, delay: number, dur: number, done: () => void) => {
-    const dot = el('circle', { r: 2.6, class: 'nd-pulse', cx: from[0], cy: from[1] }, pulses);
+    const dot = el('circle', { r: 2.4, class: 'nd-pulse', cx: from[0], cy: from[1] }, pulses);
     dot.style.opacity = '0';
     active.push({ from, to, t0: performance.now() + delay, dur, dot, done });
   };
+  const pick = (n: number, count: number, seed: number) => {
+    const all = Array.from({ length: n }, (_, i) => i);
+    all.sort((a, b) => ((a * 7 + seed * 13) % 11) - ((b * 7 + seed * 13) % 11));
+    return all.slice(0, count).sort((a, b) => a - b);
+  };
   const forwardPass = () => {
-    const hop = 420;
-    dense1.forEach((n, i) => pulse(poolRight, n, i * 40, hop, () => d1[i].classList.add('hot')));
-    // the strongest units carry the signal on
-    const strong1 = [1, 3, 4, 6];
-    const strong2 = [0, 2, 3];
-    strong1.forEach((a, k) => strong2.forEach((b, m) => pulse(dense1[a], dense2[b], hop + 280 + k * 50 + m * 30, hop, () => d2[b].classList.add('hot'))));
-    strong2.forEach((b, m) => pulse(dense2[b], out[WIN], hop * 2 + 620 + m * 60, hop, () => o[WIN].classList.add('hot', 'win')));
+    const hop = 380;
+    const win = probsFor(digit).indexOf(Math.max(...probsFor(digit)));
+    dense1.forEach((n, i) => pulse(poolRight, n, i * 35, hop, () => d1[i].classList.add('hot')));
+    // the strongest units carry the signal on (a different set for each digit)
+    const strong1 = pick(dense1.length, 4, digit);
+    const strong2 = pick(dense2.length, 3, digit + 3);
+    strong1.forEach((a, k) => strong2.forEach((b, m) => pulse(dense1[a], dense2[b], hop + 260 + k * 45 + m * 25, hop, () => d2[b].classList.add('hot'))));
+    let left = strong2.length;
+    strong2.forEach((b, m) => pulse(dense2[b], out[win], hop * 2 + 560 + m * 55, hop, () => { if (--left === 0) showProbs(); }));
   };
 
   /* ---------- loop ---------- */
-  const STEP = 110; // ms per kernel position
-  let step = 0; // 0..F*F-1 sweeping, then pass, then hold
-  let phase: 'sweep' | 'pass' | 'hold' = 'sweep';
+  const STEP = 60; // ms per kernel position
+  let step = 0;
+  let phase: 'sweep' | 'pass' | 'hold' | 'swap' = 'sweep';
   let phaseAt = performance.now();
   let lastStep = 0;
   let raf = 0;
@@ -173,6 +262,19 @@ export function mountNetDiagram(container: HTMLElement, { reduce }: Opts): () =>
     phaseAt = performance.now();
     forwardPass();
   };
+  const nextDigit = () => {
+    active.forEach((p) => p.dot.remove());
+    active = [];
+    resetMaps();
+    turn = (turn + 1) % ORDER.length;
+    digit = ORDER[turn];
+    img = DIGITS[digit];
+    showDigit();
+    step = 0;
+    setKernel(0, 0);
+    phase = 'swap';
+    phaseAt = performance.now();
+  };
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     if (phase === 'sweep' && now - lastStep >= STEP) {
@@ -185,14 +287,13 @@ export function mountNetDiagram(container: HTMLElement, { reduce }: Opts): () =>
     } else if (phase === 'pass' && !active.length && now - phaseAt > 300) {
       phase = 'hold';
       phaseAt = now;
-    } else if (phase === 'hold' && now - phaseAt > 1600) {
-      resetMaps();
-      step = 0;
+    } else if (phase === 'hold' && now - phaseAt > 2200) {
+      nextDigit();
+    } else if (phase === 'swap' && now - phaseAt > 450) {
       kernel.classList.remove('off');
       proj.forEach((l) => l.classList.remove('off'));
       phase = 'sweep';
     }
-    // move pulses
     active = active.filter((p) => {
       const t = (now - p.t0) / p.dur;
       if (t < 0) return true;
@@ -219,26 +320,22 @@ export function mountNetDiagram(container: HTMLElement, { reduce }: Opts): () =>
     cancelAnimationFrame(raf);
   };
 
-  // click: skip the rest of the sweep and fire a pass now
+  // click: finish the sweep now, or (once the answer is up) feed in the next digit
   const onClick = () => {
     if (reduce) return;
     if (phase === 'sweep') finishSweep();
-    else if (phase === 'hold') {
-      [...d1, ...d2, ...o].forEach((n) => n.classList.remove('hot', 'win'));
-      phase = 'pass';
-      phaseAt = performance.now();
-      forwardPass();
-    }
+    else if (phase === 'hold') nextDigit();
   };
   svg.addEventListener('click', onClick);
 
+  showDigit();
+  clearOutput();
   if (reduce) {
-    // finished state, still
     for (let s = 0; s < F * F; s++) fillConv(s % F, Math.floor(s / F));
     kernel.classList.add('off');
     proj.forEach((l) => l.classList.add('off'));
     [...d1, ...d2].forEach((n, i) => i % 2 === 0 && n.classList.add('hot'));
-    o[WIN].classList.add('hot', 'win');
+    showProbs();
   } else setKernel(0, 0);
 
   const io = new IntersectionObserver((es) => (es.some((e) => e.isIntersecting) && !document.hidden ? start() : stop()));
