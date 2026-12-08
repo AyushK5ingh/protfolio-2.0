@@ -5,8 +5,9 @@ export async function fetchWithProgress(
   url: string,
   onProgress?: (fraction: number) => void,
   expectedBytes?: number,
+  signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
   const total = Number(res.headers.get('content-length')) || expectedBytes || 0;
   if (!res.body || !total || !onProgress) {

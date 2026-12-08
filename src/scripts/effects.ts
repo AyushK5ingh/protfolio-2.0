@@ -936,7 +936,57 @@ function initModeSwitch(signal: AbortSignal) {
   }
 }
 
+/* While the version chooser is up, the Full version's first car (and its texture transcoder)
+   is already downloading. Choosing Full picks the download up where it is; choosing Lite
+   cancels it. */
+type GatePrefetch = {
+  ac: AbortController;
+  url: Promise<string | null>; // which file is coming (null: nothing to prefetch)
+  buffer: Promise<ArrayBuffer> | null;
+  fraction: number;
+  listen?: (f: number) => void;
+};
+let gatePrefetch: GatePrefetch | null = null;
+function startGatePrefetch() {
+  if (gatePrefetch) return;
+  const ac = new AbortController();
+  const pre: GatePrefetch = { ac, url: Promise.resolve(null), buffer: null, fraction: 0 };
+  let resolveUrl!: (u: string | null) => void;
+  pre.url = new Promise((r) => (resolveUrl = r));
+  gatePrefetch = pre;
+  void (async () => {
+    const all = await loadModelList();
+    const mobile = innerWidth < 1100;
+    const models = mobile ? all.map((m) => (m.mobileUrl ? { ...m, url: m.mobileUrl } : m)) : all;
+    const index = pickModel(models);
+    if (ac.signal.aborted || index < 0) return resolveUrl(null);
+    const size = mobile ? all[index].mobileBytes : all[index].bytes;
+    pre.buffer = fetchWithProgress(models[index].url, (f) => { pre.fraction = f; pre.listen?.(f); }, size, ac.signal);
+    pre.buffer.catch(() => {});
+    for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) fetch(`/basis/${f}`, { signal: ac.signal }).catch(() => {});
+    resolveUrl(models[index].url);
+  })().catch(() => resolveUrl(null));
+}
+function cancelGatePrefetch() {
+  gatePrefetch?.ac.abort();
+  gatePrefetch = null;
+}
+/** hand the gate's download to the car boot, if it is the file the boot wants */
+async function takeGatePrefetch(url: string) {
+  const pre = gatePrefetch;
+  gatePrefetch = null;
+  if (!pre) return null;
+  if ((await pre.url) !== url || !pre.buffer) {
+    pre.ac.abort();
+    return null;
+  }
+  return pre;
+}
+
 function initGate(gate: HTMLElement, signal: AbortSignal) {
+  startGatePrefetch();
+  // leaving the page before choosing: stop the download
+  signal.addEventListener('abort', () => { if (!chosen) cancelGatePrefetch(); });
   let chosen = false;
   const leave = (entrance = true) => {
     // the curtain lifts while the page animates in underneath
@@ -954,7 +1004,10 @@ function initGate(gate: HTMLElement, signal: AbortSignal) {
     if (chosen) return;
     chosen = true;
     setMode(m);
-    if (m === 'lite') initHeroNet(signal);
+    if (m === 'lite') {
+      cancelGatePrefetch(); // no cars in Lite: stop the download that started behind the chooser
+      initHeroNet(signal);
+    }
     else if (wantsPit()) {
       // the loading screen takes over from the gate; the entrance plays when it lifts
       bootWithPit(signal);
@@ -1105,11 +1158,22 @@ function initHero3D(signal: AbortSignal, intro?: IntroHooks) {
         dl < 1 ? 'Fuelling up' : eng < 1 ? 'Starting engine' : 'Warming the tyres',
         dl < 1 && size ? `${mb(dl * size)} / ${mb(size)} MB` : undefined,
       );
-    const buffer = index >= 0 ? fetchWithProgress(models[index].url, (f) => { dl = f; report(); }, size) : undefined;
+    // the download may already be under way (started behind the version chooser)
+    const pre = index >= 0 ? await takeGatePrefetch(models[index].url) : null;
+    if (signal.aborted) return pre?.ac.abort();
+    let buffer: Promise<ArrayBuffer> | undefined;
+    if (pre?.buffer) {
+      buffer = pre.buffer;
+      dl = pre.fraction;
+      pre.listen = (f) => { dl = f; report(); };
+      report();
+    } else if (index >= 0) {
+      buffer = fetchWithProgress(models[index].url, (f) => { dl = f; report(); }, size);
+      // the cars' texture transcoder: warm the HTTP cache now, alongside the model, so the 3D
+      // engine finds it ready instead of starting its download after the car has arrived
+      for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) fetch(`/basis/${f}`).catch(() => {});
+    }
     buffer?.catch(() => {}); // failures are handled where it is awaited (built-in car fallback)
-    // the cars' texture transcoder: warm the HTTP cache now, alongside the model, so the 3D
-    // engine finds it ready instead of starting its download after the car has arrived
-    if (index >= 0) for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) fetch(`/basis/${f}`).catch(() => {});
     const { mountCar3D } = await engine;
     eng = 1;
     report();
